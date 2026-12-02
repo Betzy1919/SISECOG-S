@@ -1,0 +1,45 @@
+================================================================================
+SISECOG - SISTEMA INTEGRAL DE SEGUIMIENTO Y CONTROL DE GESTIÓN
+GUÍA DE INSTALACIÓN Y CONEXIÓN EN SERVIDOR EXTERNO (VPS / LINUX / CLOUD)
+Arquitectura y Desarrollo: Betzabeth Viloria (@Betzy1919)
+================================================================================
+
+1. ARCHIVOS DE CONFIGURACIÓN Y BASE DE DATOS (EDITABLES):
+   Para que el servidor se conecte a su base de datos PostgreSQL, edite los siguientes
+   archivos que están en TEXTO PLANO y NO están encriptados:
+
+   a) Archivo '.env':
+      Configure la variable DATABASE_URL con los datos de su servidor:
+      DATABASE_URL="postgresql://usuario_bd:clave_bd@localhost:5432/nombre_bd"
+      SECRET_KEY="su_clave_secreta_de_produccion"
+
+   b) Archivo 'config.py':
+      Contiene los parámetros del pool de conexiones SQLAlchemy y ajustes del servidor.
+
+   c) Archivo 'run.py':
+      Punto de arranque del servidor. Compatible con:
+      - Gunicorn: gunicorn -w 4 -b 0.0.0.0:5000 run:app
+      - Waitress: waitress-serve --port=5000 run:app
+      - Flask directo: python run.py
+
+2. PROTECCIÓN DE LÓGICA DE NEGOCIO:
+   Todos los módulos funcionales internos (vistas, controladores, modelos de datos
+   y cálculos) están cifrados y firmados digitalmente. Se ejecutan automáticamente
+   sin requerir software adicional ni licencias.
+
+3. COMPATIBILIDAD DE PYTHON:
+   Compatible con Python 3.9, 3.10, 3.11, 3.12 y 3.13 en Ubuntu, Debian, CentOS,
+   Red Hat, Alpine o Windows Server.
+
+4. PASOS DE DESPLIEGUE RÁPIDO EN LINUX:
+   1) Crear entorno virtual:
+      python3 -m venv venv
+      source venv/bin/activate
+   2) Instalar dependencias:
+      pip install --upgrade pip
+      pip install -r requirements.txt
+   3) Cargar estructura de base de datos inicial:
+      python init_db.py
+   4) Iniciar con Gunicorn:
+      gunicorn -w 4 -b 0.0.0.0:5000 run:app
+================================================================================
