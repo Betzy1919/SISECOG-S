@@ -1,0 +1,400 @@
+{% extends "base.html" if full_layout|default(True) else "base_empty.html" %}
+
+{% block content %}
+<style>
+    .grid-container {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 25px;
+        margin-top: 20px;
+    }
+
+    .info-card {
+        padding: 25px;
+        border-radius: 20px;
+    }
+
+    .status-card {
+        padding: 25px;
+        border-radius: 20px;
+    }
+
+    .roadmap-section {
+        grid-column: span 2;
+        margin-top: 20px;
+    }
+
+    .notes-section {
+        margin-top: 25px;
+    }
+
+    .chat-section {
+        grid-column: span 2;
+        margin-top: 30px;
+    }
+
+    /* Accordion styles */
+    .accordion {
+        background-color: transparent;
+        color: #444;
+        cursor: pointer;
+        padding: 18px;
+        width: 100%;
+        border: none;
+        text-align: left;
+        outline: none;
+        font-size: 15px;
+        transition: 0.4s;
+        border-radius: 12px;
+        margin-bottom: 5px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 800;
+        box-shadow:  4px 4px 8px #d1d9e6, -4px -4px 8px #ffffff;
+    }
+
+    .active-accordion, .accordion:hover {
+        background-color: #e2e8f0;
+    }
+
+    .accordion-content {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .accordion-icon {
+        color: #777;
+        font-weight: bold;
+        margin-left: 10px;
+        font-size: 1.2rem;
+        transition: transform 0.3s;
+    }
+
+    .active-accordion .accordion-icon {
+        transform: rotate(45deg);
+    }
+
+    .panel {
+        padding: 0 18px;
+        background-color: transparent;
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.2s ease-out;
+        border-radius: 12px;
+        margin-bottom: 15px;
+    }
+
+    /* Modals & Layout inherited from view.html */
+    .timeline-container { position: relative; padding-left: 50px; }
+    .timeline-container::before { content: ''; position: absolute; left: 20px; top: 0; bottom: 0; width: 2px; background: #e2e8f0; }
+</style>
+
+<div class="header-section" style="margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+    <div style="display: flex; align-items: center; gap: 20px;">
+        <a href="{{ url_for('tasks.index') }}" class="btn-back-circle neumorphic" title="Volver">
+            <i class="fas fa-arrow-left"></i>
+        </a>
+        <div style="display: flex; flex-direction: column;">
+            <h1 style="margin: 0; font-weight: 850; color: #000; letter-spacing: -1px; font-size: 1.8rem; line-height: 1; display: flex; align-items: center; gap: 12px;">
+                <i class="fas fa-users" style="color: var(--primary); opacity: 0.8; font-size: 1.6rem;"></i>
+                Asignación Grupal ({{ tasks|length }} Responsables)
+            </h1>
+        </div>
+    </div>
+</div>
+
+<!-- Fila de Indicadores Premium -->
+<div class="stats-indicators-row" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 30px; align-items: stretch;">
+    <!-- PRIORIDAD -->
+    {% set u = (group_task.prioridad_eisenhower or group_task.prioridad or '')|upper %}
+    {% set prio_color = '#ef4444' if 'URGENTE E IMPORTANTE' in u or u == 'ALTA'
+                    else '#3b82f6' if 'NO URGENTE PERO IMPORTANTE' in u or 'IMPORTANTE, NO URGENTE' in u or u == 'MEDIA'
+                    else '#f59e0b' if 'URGENTE PERO NO IMPORTANTE' in u or 'URGENTE, NO IMPORTANTE' in u
+                    else '#94a3b8' %}
+    <div class="card neumorphic text-center priority-card-indicator" style="padding: 6px; border-bottom: 3px solid {{ prio_color }}; background: {{ prio_color }}; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+        <div style="font-size: 0.5rem; font-weight: 800; color: white; margin-bottom: 2px; text-transform: uppercase;">Prioridad</div>
+        <div style="font-size: 0.85rem; font-weight: 900; color: white; line-height: 1.1;">{{ group_task.prioridad_eisenhower or group_task.prioridad or 'SIN PRIORIDAD' }}</div>
+    </div>
+
+    <!-- ASIGNADO POR -->
+    <div class="card neumorphic text-center" style="padding: 6px; border-bottom: 3px solid #6366f1; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+        <div style="font-size: 0.5rem; font-weight: 800; color: #64748b; margin-bottom: 2px; text-transform: uppercase;">Asignado por</div>
+        <div style="font-size: 0.85rem; font-weight: 900; color: #334155; line-height: 1.1;">{{ group_task.asignante.nombres }} {{ group_task.asignante.apellidos }}</div>
+    </div>
+
+    <!-- GRUPO RESPONSABLES -->
+    <div class="card neumorphic text-center" style="padding: 6px; border-bottom: 3px solid #8b5cf6; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+        <div style="font-size: 0.5rem; font-weight: 800; color: #64748b; margin-bottom: 2px; text-transform: uppercase;">Destinatarios</div>
+        <div style="font-size: 0.8rem; font-weight: 900; color: #334155; line-height: 1.1;">{{ tasks|length }} PERSONAS</div>
+    </div>
+
+    <!-- CRONOGRAMA GLOBAL -->
+    {% set cron_info = group_task.cronograma_info %}
+    <div class="card neumorphic text-center" style="padding: 6px; border-bottom: 3px solid {{ cron_info.color }}; height: 100%; display: flex; flex-direction: column; justify-content: center; position: relative;">
+        <div style="font-size: 0.5rem; font-weight: 900; color: #64748b; margin-bottom: 2px; text-transform: uppercase;">Cronograma</div>
+        
+        <div style="font-size: 0.55rem; color: #64748b; font-weight: 800; margin-bottom: 4px; display: flex; justify-content: center; gap: 6px; text-transform: uppercase;">
+            <span>INICIO: {{ group_task.fecha_inicio.strftime('%d/%m/%Y') }}</span>
+            <span style="opacity: 0.5;">|</span>
+            <span>FIN: {{ group_task.fecha_fin.strftime('%d/%m/%Y') if group_task.fecha_fin else 'S/F' }}</span>
+        </div>
+
+        <div style="font-size: 0.75rem; font-weight: 900; color: {{ cron_info.color }}; line-height: 1.1; display: flex; flex-direction: column; gap: 2px; align-items: center;">
+            {% if cron_info.advertencia %}
+            <span style="font-size: 0.55rem; background: {{ cron_info.color }}; color: white; padding: 2px 6px; border-radius: 8px;">{{ cron_info.advertencia }}</span>
+            {% endif %}
+            <span>{{ cron_info.texto }}</span>
+        </div>
+    </div>
+</div>
+
+<div class="grid-container">
+    <!-- Left Column: Main Task Info -->
+    <div class="info-card card neumorphic" style="padding: 15px 20px; display: flex; flex-direction: column;">
+        <div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #e2e8f0;">
+            <h2 style="color: var(--primary); margin: 0; font-weight: 900; letter-spacing: -0.5px; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-tasks" style="font-size: 1.2rem; opacity: 0.8;"></i>
+                {{ group_task.titulo }}
+            </h2>
+        </div>
+        <div class="neumorphic-inset" style="padding: 18px; border-radius: 15px; margin-bottom: 20px; background: rgba(255,255,255,0.4);">
+            <div style="margin-bottom: 15px;">
+                <strong style="color: #64748b; font-size: 0.7rem; text-transform: uppercase; display: block; margin-bottom: 5px;">Descripción</strong>
+                <div style="font-size: 0.9rem; color: #334155;">{{ group_task.proposito }}</div>
+            </div>
+            <div>
+                <strong style="color: #64748b; font-size: 0.7rem; text-transform: uppercase; display: block; margin-bottom: 5px;">Metodología</strong>
+                <div style="font-size: 0.9rem; color: #334155;">{{ group_task.descripcion or 'Sin metodología definida.' }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Status Panel (Global Avance) -->
+    <div class="side-column" style="height: 100%; display: flex; flex-direction: column;">
+        <div class="status-card card neumorphic" style="flex: 1; display: flex; flex-direction: column;">
+            <h3 style="margin-top: 0; display: flex; align-items: center; justify-content: space-between; font-size: 1rem; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 10px;">
+                <span><i class="fas fa-chart-line" style="color: var(--primary);"></i> Progreso Grupal</span>
+            </h3>
+            <div style="text-align: center; margin: 20px 0;">
+                <div style="font-size: 3rem; font-weight: 900; color: var(--primary); line-height: 1;">{{ avg_progreso }}<span style="font-size: 1.5rem;">%</span></div>
+                <div style="font-size: 0.7rem; color: #64748b; font-weight: 800; text-transform: uppercase;">Avance Promedio</div>
+            </div>
+            <div style="width: 100%; background: rgba(0,0,0,0.05); border-radius: 10px; height: 12px; overflow: hidden; box-shadow: inset 1px 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px;">
+                <div style="width: {{ avg_progreso }}%; height: 100%; background: var(--primary); transition: width 0.5s;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full Width: Roadmap / Timeline FOR EACH USER -->
+    <div class="roadmap-section card neumorphic" style="padding: 30px;">
+        <h3 style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+            <i class="fas fa-users" style="color: var(--primary);"></i> Progreso y Metas por Responsable
+        </h3>
+        
+        <div id="accordionContainer">
+            {% for subtask in tasks %}
+            <button class="accordion neumorphic" style="display: flex; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-user-circle" style="color: var(--primary); font-size: 1.2rem;"></i>
+                    <span>{{ subtask.asignado.nombres }} {{ subtask.asignado.apellidos }}</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 15px; font-size: 0.75rem;">
+                    {% set s_val = subtask.estado|upper|replace(' ', '_') %}
+                    {% set sub_color = 'var(--danger)' if subtask.progreso <= 33 else '#fd7e14' if subtask.progreso <=66 else 'var(--primary)' if subtask.progreso < 100 else 'var(--success)' %}
+                    <span style="color: {{ sub_color }};">{{ subtask.progreso or 0 }}% Avance</span>
+                    <span class="status-badge-table status-{{ 'pendiente' if 'PENDIENTE' in s_val else 'proceso' if 'PROCESO' in s_val else 'revision' if 'REVISION' in s_val else 'completada' if 'COMPLETADA' in s_val else 'retrasada' }}" style="padding: 2px 8px; font-size: 0.6rem;">{{ subtask.estado }}</span>
+                </div>
+            </button>
+            <div class="panel">
+                <div style="padding: 15px 0;">
+                    {% for measure in subtask.medidas|sort(attribute='orden') %}
+                    
+                    <!-- Cuadro de la Meta -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 15px; margin-bottom: 10px;">
+                        
+                        <!-- Header: Meta and Status and Attachments -->
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="width: 12px; height: 12px; border-radius: 50%; background: {{ 'var(--success)' if measure.validada else 'var(--primary)' if measure.completada else '#cbd5e1' }};"></div>
+                                <span style="font-weight: 900; color: #1e293b; font-size: 0.95rem; text-transform: uppercase;">{{ measure.nombre }}</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <!-- Uploaded files next to status -->
+                                {% if measure.attachments %}
+                                <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                                    {% for att in measure.attachments %}
+                                    <a href="{{ att.archivo_url }}" target="_blank" class="badge" style="background: #e0f2fe; color: #0369a1; text-decoration: none; padding: 4px 10px; font-size: 0.7rem; border-radius: 8px; font-weight: 800; border: 1px solid #bae6fd; transition: 0.2s;" onmouseover="this.style.background='#bae6fd'" onmouseout="this.style.background='#e0f2fe'">
+                                        <i class="fas fa-file-download"></i> {{ att.archivo_nombre|truncate(20) }}
+                                    </a>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                
+                                <!-- Status Badge -->
+                                {% set is_devuelto = false %}
+                                {% for c in measure.comments %}{% if 'Motivo:' in c.content %}{% set is_devuelto = true %}{% endif %}{% endfor %}
+                                
+                                {% if measure.validada %}
+                                <span class="badge" style="background: #dcfce7; color: #15803d; padding: 4px 10px; font-size: 0.7rem; border-radius: 8px; font-weight: 900;">CUMPLIDO</span>
+                                {% elif is_devuelto and not measure.completada %}
+                                <span class="badge" style="background: #fee2e2; color: #b91c1c; padding: 4px 10px; font-size: 0.7rem; border-radius: 8px; font-weight: 900;">DEVUELTO</span>
+                                {% elif measure.completada %}
+                                <span class="badge" style="background: #fef9c3; color: #a16207; padding: 4px 10px; font-size: 0.7rem; border-radius: 8px; font-weight: 900;">EN REVISIÓN</span>
+                                {% else %}
+                                <span class="badge" style="background: #e2e8f0; color: #475569; padding: 4px 10px; font-size: 0.7rem; border-radius: 8px; font-weight: 900;">PENDIENTE</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Carga de avance (Upload Form for Admin/Assigner) -->
+                        {% if measure.completada and not measure.validada and (subtask.asignado_por == current_user.id or current_user.rol == 'ADMIN' or subtask.ultimo_reasignante_id == current_user.id) %}
+                        <div style="background: #fff; padding: 15px; border-radius: 10px; border: 1px dashed #cbd5e1;">
+                            <div style="font-size: 0.75rem; font-weight: 800; color: #334155; margin-bottom: 10px; text-transform: uppercase;"><i class="fas fa-upload"></i> Carga de Avance</div>
+                            
+                            <!-- Attached Document inside Carga de Avance -->
+                            {% if measure.attachments %}
+                            <div style="margin-bottom: 15px;">
+                                <div style="font-size: 0.65rem; color: #64748b; font-weight: 700; margin-bottom: 5px; text-transform: uppercase;">Documento Adjunto para revisar:</div>
+                                <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                                    {% for att in measure.attachments %}
+                                    <a href="{{ att.archivo_url }}" target="_blank" class="badge" style="background: #f0f9ff; color: #0284c7; text-decoration: none; padding: 5px 12px; font-size: 0.75rem; border-radius: 8px; font-weight: 800; border: 1px solid #7dd3fc; display: flex; align-items: center; gap: 5px; transition: 0.2s;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background='#f0f9ff'">
+                                        <i class="fas fa-file-pdf"></i> {{ att.archivo_nombre }}
+                                    </a>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            <div style="display: flex; gap: 10px;">
+                                <button onclick="submitMeasureReview('{{ subtask.id }}', '{{ measure.id }}', 'Validar')" style="flex: 1; background: #10b981; color: white; border: none; border-radius: 8px; padding: 8px; font-size: 0.75rem; font-weight: 900; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">VALIDAR AVANCE</button>
+                                <button onclick="submitMeasureReview('{{ subtask.id }}', '{{ measure.id }}', 'Devuelta')" style="flex: 1; background: #ef4444; color: white; border: none; border-radius: 8px; padding: 8px; font-size: 0.75rem; font-weight: 900; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">DEVOLVER AVANCE</button>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Cuadro de Observaciones (Historial) - Fuera de la Meta, misma anchura -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 15px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 25px;">
+                        <div style="font-size: 0.75rem; font-weight: 900; color: #8b5cf6; margin-bottom: 12px; text-transform: uppercase; display: flex; align-items: center; gap: 5px;">
+                            <i class="fas fa-comments"></i> Observaciones (Historial) de {{ measure.nombre }}
+                        </div>
+                        <div style="max-height: 200px; overflow-y: auto; font-size: 0.75rem; color: #334155; padding-right: 5px;" class="custom-scrollbar">
+                            {% for c in measure.comments %}
+                                <div style="margin-bottom: 12px; border-bottom: 1px dashed #f1f5f9; padding-bottom: 10px;">
+                                    <div style="font-weight: 800; color: #475569; margin-bottom: 4px; font-size: 0.7rem; text-transform: uppercase;">
+                                        {{ c.author.nombres }} — {{ c.created_at.strftime('%d/%m/%y') }}
+                                    </div>
+                                    <div style="line-height: 1.4; color: #334155; font-weight: 500;">
+                                        {% if 'Motivo:' in c.content or '✅' in c.content or 'El responsable ha abierto' in c.content or 'Ha cargado la meta' in c.content or 'Meta VALIDADA' in c.content %}
+                                            {{ c.content }}
+                                        {% else %}
+                                            <i class="fas fa-comment-alt" style="color: #cbd5e1; margin-right: 4px;"></i> {{ c.content }}
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% else %}
+                                <div style="font-style: italic; opacity: 0.6; padding: 5px 0;">No hay historial de observaciones.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    {% endfor %}
+
+                    <div style="display: flex; justify-content: flex-end; margin-top: 15px; margin-bottom: 5px;">
+                        <a href="{{ url_for('tasks.view_task', id=subtask.id) }}"
+                           hx-get="{{ url_for('tasks.view_task', id=subtask.id) }}"
+                           hx-target=".content-wrapper"
+                           hx-push-url="true"
+                           class="btn-neumorphic neumorphic"
+                           style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 800; color: #2563eb; background: #ffffff; box-shadow: 3px 3px 6px #d1d9e6, -3px -3px 6px #ffffff; transition: all 0.2s ease;">
+                            <i class="fas fa-arrow-right" style="font-size: 0.85rem;"></i>
+                            Ver Asignación de {{ subtask.asignado.nombres }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+    var acc = document.getElementsByClassName("accordion");
+    for (var i = 0; i < acc.length; i++) {
+        acc[i].addEventListener("click", function() {
+            this.classList.toggle("active-accordion");
+            var panel = this.nextElementSibling;
+            if (panel.style.maxHeight) {
+                panel.style.maxHeight = null;
+            } else {
+                panel.style.maxHeight = panel.scrollHeight + "px";
+            }
+        });
+    }
+
+    function submitMeasureReview(taskId, measureId, veredicto) {
+        Swal.fire({
+            title: veredicto === 'Validar' ? '¿Aprobar Meta?' : '¿Rechazar Meta?',
+            text: `¿Seguro que desea ${veredicto === 'Validar' ? 'aprobar' : 'rechazar'} esta meta?`,
+            icon: veredicto === 'Validar' ? 'success' : 'warning',
+            showCancelButton: true,
+            confirmButtonColor: veredicto === 'Validar' ? '#10b981' : '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Sí, confirmar',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                if (veredicto === 'Devuelta') {
+                    Swal.fire({
+                        title: 'Motivo del Rechazo',
+                        input: 'textarea',
+                        inputPlaceholder: 'Indique por qué se rechaza esta meta...',
+                        inputAttributes: {
+                            'aria-label': 'Motivo del rechazo'
+                        },
+                        showCancelButton: true,
+                        confirmButtonText: 'Confirmar Rechazo',
+                        cancelButtonText: 'Volver',
+                        confirmButtonColor: '#ef4444',
+                        inputValidator: (value) => {
+                            if (!value) {
+                                return '¡Debes indicar un motivo!'
+                            }
+                        }
+                    }).then((nestedResult) => {
+                        if (nestedResult.isConfirmed) {
+                            sendReviewForm(taskId, measureId, veredicto, nestedResult.value);
+                        }
+                    });
+                } else {
+                    sendReviewForm(taskId, measureId, veredicto, "");
+                }
+            }
+        });
+    }
+
+    function sendReviewForm(taskId, measureId, veredicto, observations) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/tasks/review_measure/' + measureId;
+        
+        const veredictoInput = document.createElement('input');
+        veredictoInput.type = 'hidden';
+        veredictoInput.name = 'decision';
+        veredictoInput.value = veredicto;
+        form.appendChild(veredictoInput);
+        
+        const obsInput = document.createElement('input');
+        obsInput.type = 'hidden';
+        obsInput.name = 'observaciones';
+        obsInput.value = observations;
+        form.appendChild(obsInput);
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+</script>
+{% endblock %}

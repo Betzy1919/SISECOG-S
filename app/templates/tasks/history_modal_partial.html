@@ -1,0 +1,41 @@
+<div style="max-height: 400px; overflow-y: auto; padding: 5px;">
+    {% if comments %}
+    {% for comment in comments %}
+    <div class="neumorphic-inset"
+        style="padding: 15px; border-radius: 12px; margin-bottom: 12px; background: #fff; position: relative;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <div
+                    style="width: 28px; height: 28px; border-radius: 50%; background: #e0f2fe; color: #0369a1; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.7rem;">
+                    {{ comment.author.nombres[0] }}{{ comment.author.apellidos[0] }}
+                </div>
+                <span style="font-weight: 700; color: #1e293b; font-size: 0.8rem;">{{ comment.author.nombres }} {{
+                    comment.author.apellidos }}</span>
+            </div>
+            <small style="font-size: 0.65rem; color: #64748b; font-weight: 600;">{{
+                comment.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+        </div>
+        <div style="font-size: 0.85rem; color: #475569; line-height: 1.4;">
+            {% if comment.comment_type == 'text' %}
+            {{ comment.content }}
+            {% elif comment.comment_type == 'file' %}
+            <i class="fas fa-file-alt" style="color: #0ea5e9;"></i>
+            {{ comment.content or "Archivo adjunto" }}
+            <a href="{{ url_for('static', filename=comment.file_path) }}" target="_blank"
+                style="font-size: 0.75rem; color: #0ea5e9; font-weight: bold;">[Ver archivo]</a>
+            {% elif comment.comment_type == 'audio' %}
+            <i class="fas fa-microphone" style="color: #0ea5e9;"></i> Audio enviado
+            <audio controls style="height: 20px; width: 100%; margin-top: 5px;">
+                <source src="{{ url_for('static', filename=comment.file_path) }}" type="audio/webm">
+            </audio>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div style="text-align: center; padding: 30px; color: #94a3b8;">
+        <i class="fas fa-history" style="font-size: 2rem; opacity: 0.2; display: block; margin-bottom: 10px;"></i>
+        No hay acciones registradas aún.
+    </div>
+    {% endif %}
+</div>

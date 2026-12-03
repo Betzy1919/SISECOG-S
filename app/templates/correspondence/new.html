@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="header-section" style="display: flex; align-items: center; gap: 20px; margin-bottom: 25px;">
+    <a href="{{ url_for('correspondence.inbox') }}" class="btn-back-circle neumorphic" title="Volver al Buzón">
+        <i class="fas fa-arrow-left"></i>
+    </a>
+    <h1 style="margin: 0; font-weight: 850; letter-spacing: -1px; display: flex; align-items: center; gap: 12px;">
+        <i class="fas fa-paper-plane" style="color: var(--primary); opacity: 0.8;"></i> 
+        Nueva Correspondencia
+    </h1>
+</div>
+
+<div class="card neumorphic">
+    <form method="POST" action="">
+        <div class="form-group">
+            <label for="asunto">Asunto</label>
+            <input type="text" id="asunto" name="subject" class="neumorphic-inset" required>
+        </div>
+
+        <div class="form-group">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" name="content" class="neumorphic-inset" rows="5" required></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="tipo_documento">Tipo de Documento</label>
+            <select id="tipo_documento" name="document_type" class="neumorphic-inset">
+                <option value="OFICIO">Oficio</option>
+                <option value="MEMORANDUM">Memorando</option>
+                <option value="COMUNICACION">Comunicación</option>
+                <option value="INTERNA">Interna</option>
+                <option value="EXTERNA">Externa</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="urgency">Prioridad / Urgencia</label>
+            <select id="urgency" name="urgency" class="neumorphic-inset">
+                <option value="URGENTE E IMPORTANTE">Urgente e Importante</option>
+                <option value="NO URGENTE PERO IMPORTANTE" selected>Importante, No Urgente</option>
+                <option value="URGENTE PERO NO IMPORTANTE">Urgente, No Importante</option>
+                <option value="NO URGENTE Y NO IMPORTANTE">Ni Urgente ni Importante</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <button type="submit" class="btn-neumorphic">Crear Correspondencia</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

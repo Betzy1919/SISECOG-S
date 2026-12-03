@@ -1,0 +1,314 @@
+{% if request.headers.get('HX-Request') %}
+<!-- Solo retornamos el contenido interno si es HTMX -->
+{% endif %}
+
+<div id="statsDetailsContainer">
+    <div style="padding: 0; margin-bottom: 10px;">
+        <!-- Header with Filter Toggle integrated -->
+        <details id="reportFiltersDetails" style="margin-bottom: 20px;" {% if params.get('unit_id') or
+            params.get('responsible_id') or params.get('prioridad') or params.get('min_advance') or
+            params.get('estado_filtro') %}open{% endif %}>
+            <summary
+                style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none;">
+                <h3 style="margin: 0; font-size: 0.9rem; color: var(--primary);">
+                    <i class="fas fa-list-alt"></i> Reporte Detallado de Gestión
+                </h3>
+                <div class="btn-neumorphic neumorphic"
+                    style="padding: 3px 10px; font-size: 0.65rem; font-weight: 700; display: flex; align-items: center; gap: 5px;">
+                    <i class="fas fa-filter"></i> FILTROS
+                </div>
+            </summary>
+
+            <div class="neumorphic-inset" style="padding: 10px; border-radius: 10px; margin-top: 15px;">
+                <form hx-get="{{ url_for('tasks.index') }}" hx-target="#statsDetailsContainer" hx-swap="outerHTML" hx-push-url="true"
+                    style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;">
+                    <input type="hidden" name="tab" value="estadisticas">
+                    <input type="hidden" name="stats_tab" value="detalles">
+                    <input type="hidden" name="stats_view" value="{{ stats_view }}">
+
+                    {% if stats_view == 'global' and current_user.is_admin %}
+                    <div class="form-group mini" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                        <label
+                            style="font-size: 0.55rem; font-weight: 800; opacity: 0.6; display: block; margin-bottom: 2px;">OFICINA
+                            (UNIDAD)</label>
+                        <select name="unit_id" class="neumorphic-inset"
+                            style="padding: 2px 4px; font-size: 0.7rem; width: 100%; height: 26px;">
+                            <option value="">Todas</option>
+                            {% for u in units %}
+                            <option value="{{ u.id }}" {{ 'selected' if params.get('unit_id')|string==u.id|string
+                                }}>{{
+                                u.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+
+                    {% if stats_view == 'oficina' %}
+                    <div class="form-group mini" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                        <label
+                            style="font-size: 0.55rem; font-weight: 800; opacity: 0.6; display: block; margin-bottom: 2px;">COORDINACIÓN</label>
+                        <select name="coordination_id" class="neumorphic-inset"
+                            style="padding: 2px 4px; font-size: 0.7rem; width: 100%; height: 26px;">
+                            <option value="">Todas</option>
+                            {% for c in office_coordinations %}
+                            <option value="{{ c.id }}" {{ 'selected' if
+                                params.get('coordination_id')|string==c.id|string }}>{{ c.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+
+                    {% if stats_view in ['global', 'oficina'] %}
+                    <div class="form-group mini" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                        <label
+                            style="font-size: 0.55rem; font-weight: 800; opacity: 0.6; display: block; margin-bottom: 2px;">EMPLEADO
+                            / RESPONSABLE</label>
+                        <select name="responsible_id" class="neumorphic-inset"
+                            style="padding: 2px 4px; font-size: 0.7rem; width: 100%; height: 26px;">
+                            <option value="">Todos</option>
+                            {% for u in assignable_users %}
+                            <option value="{{ u.id }}" {{ 'selected' if
+                                params.get('responsible_id')|string==u.id|string }}>{{ u.nombres }} {{
+                                u.apellidos
+                                }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+
+                    <div class="form-group mini" style="margin-bottom: 0; flex: 1; min-width: 100px;">
+                        <label
+                            style="font-size: 0.55rem; font-weight: 800; opacity: 0.6; display: block; margin-bottom: 2px;">PRIORIDAD</label>
+                        <select name="prioridad" class="neumorphic-inset"
+                            style="padding: 2px 4px; font-size: 0.7rem; width: 100%; height: 26px;">
+                            <option value="">Cualquiera</option>
+                            <option value="Urgente e Importante" {{ 'selected' if
+                                params.get('prioridad')=='Urgente e Importante' }}>🔴 Urgente e Importante
+                            </option>
+                            <option value="No Urgente pero Importante" {{ 'selected' if
+                                params.get('prioridad')=='No Urgente pero Importante' }}>🔵 No Urgente pero Importante
+                            </option>
+                            <option value="Urgente pero No Importante" {{ 'selected' if
+                                params.get('prioridad')=='Urgente pero No Importante' }}>🟡 Urgente pero No Importante
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="form-group mini" style="margin-bottom: 0; flex: 0.8; min-width: 80px;">
+                        <label
+                            style="font-size: 0.55rem; font-weight: 800; opacity: 0.6; display: block; margin-bottom: 2px;">AVANCE
+                            %</label>
+                        <select name="min_advance" class="neumorphic-inset"
+                            style="padding: 2px 4px; font-size: 0.7rem; width: 100%; height: 26px;">
+                            <option value="">Rango...</option>
+                            <option value="0" {{ 'selected' if params.get('min_advance')=='0' }}>0% - 25%
+                            </option>
+                            <option value="25" {{ 'selected' if params.get('min_advance')=='25' }}>25% - 50%
+                            </option>
+                            <option value="50" {{ 'selected' if params.get('min_advance')=='50' }}>50% - 75%
+                            </option>
+                            <option value="75" {{ 'selected' if params.get('min_advance')=='75' }}>75% -
+                                100%
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="form-group mini" style="margin-bottom: 0; flex: 0.8; min-width: 80px;">
+                        <label
+                            style="font-size: 0.55rem; font-weight: 800; opacity: 0.6; display: block; margin-bottom: 2px;">ESTATUS</label>
+                        <select name="estado_filtro" class="neumorphic-inset"
+                            style="padding: 2px 4px; font-size: 0.7rem; width: 100%; height: 26px;">
+                            <option value="">Cualquiera</option>
+                            <option value="Pendiente" {{ 'selected' if params.get('estado_filtro')=='Pendiente' }}>
+                                Pendiente</option>
+                            <option value="En Proceso" {{ 'selected' if params.get('estado_filtro')=='En Proceso'
+                                }}>En
+                                Proceso</option>
+                            <option value="En Revisión" {{ 'selected' if params.get('estado_filtro')=='En Revisión'
+                                }}>
+                                En Revisión</option>
+                            <option value="Completada" {{ 'selected' if params.get('estado_filtro')=='Completada'
+                                }}>
+                                Completada</option>
+                            <option value="Retrasada" {{ 'selected' if params.get('estado_filtro')=='Retrasada' }}>
+                                Retrasada</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn-neumorphic neumorphic"
+                        style="padding: 4px 10px; font-size: 0.7rem; height: 26px;">
+                        <i class="fas fa-search"></i>
+                    </button>
+                    <a hx-get="{{ url_for('tasks.index', tab='estadisticas', stats_tab='detalles', stats_view=stats_view) }}" hx-target="#statsDetailsContainer" hx-swap="outerHTML" hx-push-url="true"
+                        class="btn-neumorphic neumorphic"
+                        style="padding: 4px 10px; font-size: 0.7rem; height: 26px; display: flex; align-items: center; text-decoration: none; color: inherit; cursor: pointer;">
+                        <i class="fas fa-undo"></i>
+                    </a>
+                </form>
+            </div>
+        </details>
+
+        <div style="width: 100%; margin-top: 5px; border-top: 1px solid rgba(0,0,0,0.05); padding-top: 10px;">
+            <h3 style="font-size: 0.75rem; font-weight: 850; color: #4b5563; margin: 5px 0 10px 0; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-list-check" style="color: var(--primary);"></i> DETALLE DE LA ASIGNACIÓN
+            </h3>
+            <table class="neumorphic-table" id="reportTable" style="width: 100%; border-spacing: 0 2px;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">ACTIVIDAD / DESCRIPCIÓN</th>
+                        <th>UNIDAD</th>
+                        <th>ESTATUS</th>
+                        <th>PRIORIDAD</th>
+                        <th>RESPONSABLE</th>
+                        <th>METAS</th>
+                        <th>CUMPL.</th>
+                        <th>AVANCE</th>
+                        <th>OBSERVACIONES</th>
+                        <th>PLAZO (I/F)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in report_tasks %}
+                    <tr hx-get="{{ url_for('tasks.view_group', grupo_id=task.grupo_id) if task.es_grupo else url_for('tasks.view_task', id=task.id) }}"
+                        hx-target=".content-wrapper"
+                        hx-push-url="true"
+                        style="cursor: pointer;">
+                        <!-- Actividad / Descripción -->
+                        <td style="max-width: 180px; padding: 4px 6px !important;">
+                            <div style="font-weight: 850; font-size: 0.62rem; color: #2c3e50;">{{ task.titulo }}
+                            </div>
+                            <div
+                                style="font-size: 0.52rem; opacity: 0.65; font-weight: 500; margin-top: 0px; line-height: 1.1;">
+                                {{ (task.proposito[:55] + '...') if task.proposito and task.proposito|length > 55
+                                else (task.proposito or '') }}
+                            </div>
+                        </td>
+                        <!-- Unidad -->
+                        <td
+                            style="text-align: center; font-size: 0.52rem; color: var(--primary); font-weight: 850; max-width: 90px; padding: 4px 6px !important;">
+                            {% if task.es_grupo and task.unidades_list %}
+                                {{ task.unidades_list|join(', ') }}
+                            {% else %}
+                                {{ task.asignado.unidad_pertenencia.nombre if task.asignado and task.asignado.unidad_pertenencia else 'S/U' }}
+                            {% endif %}
+                        </td>
+                        <!-- Estatus -->
+                        <td style="text-align: center; padding: 4px 6px !important;">
+                            {% set current_status = task.grupo_estado if task.es_grupo else task.estado %}
+                            {% set s_val = current_status|upper|replace(' ', '_') %}
+                            {% set s_class = 'status-pendiente' if 'PENDIENTE' in s_val
+                            else 'status-proceso' if 'PROCESO' in s_val
+                            else 'status-revision' if 'REVISION' in s_val
+                            else 'status-completada' if 'COMPLETADA' in s_val or 'FINALIZADA' in s_val
+                            else 'status-retrasada' %}
+                            <span class="status-badge-table {{ s_class }}">{{ current_status }}</span>
+                        </td>
+                        <!-- Prioridad -->
+                        <td style="text-align: center; padding: 4px 6px !important;">
+                            {% set u = (task.prioridad_eisenhower or task.prioridad or '')|upper %}
+                            {% set p_class = 'priority-q1' if 'URGENTE E IMPORTANTE' in u or u == 'ALTA'
+                            else 'priority-q2' if 'NO URGENTE PERO IMPORTANTE' in u or 'IMPORTANTE, NO URGENTE' in u
+                            or u == 'MEDIA'
+                            else 'priority-q3' if 'URGENTE PERO NO IMPORTANTE' in u or 'URGENTE, NO IMPORTANTE' in u
+                            else 'priority-q4' if 'NO URGENTE Y NO IMPORTANTE' in u or 'NI URGENTE NI IMPORTANTE' in
+                            u or u == 'BAJA'
+                            else 'priority-none' %}
+                            <span class="priority-tag {{ p_class }}"
+                                style="font-size: 0.48rem; min-width: 50px; padding: 0px 3px;">{{
+                                task.prioridad_eisenhower or task.prioridad or 'N/A' }}</span>
+                        </td>
+                        <!-- Responsable -->
+                        <td style="text-align: center; font-size: 0.58rem; font-weight: 850; padding: 4px 6px !important;">
+                        {% if task.es_grupo and task.miembros_grupo %}
+                            {% for sub in task.miembros_grupo %}
+                                {% if sub.asignado %}
+                                    <div style="font-weight: 900; text-transform: uppercase; line-height: 1.1; margin-bottom: 2px;">
+                                        {{ sub.asignado.nombres }} {{ sub.asignado.apellidos }}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        {% elif task.asignado %}
+                            <div style="font-weight: 900; text-transform: uppercase; line-height: 1.1;">{{
+                                task.asignado.nombres }}</div>
+                            <div style="font-weight: 700; opacity: 0.75; text-transform: uppercase; font-size: 0.52rem;">{{
+                                task.asignado.apellidos }}</div>
+                        {% else %}S/R{% endif %}
+                        </td>
+                        <!-- Metas -->
+                        <td style="text-align: center; font-weight: 850; font-size: 0.6rem; padding: 4px 6px !important;">
+                            {{ task.total_medidas if task.es_grupo else (task.cantidad_medidas or 0) }}
+                        </td>
+                        <!-- Cumpl. -->
+                        <td style="text-align: center; font-weight: 850; color: #10b981; font-size: 0.6rem; padding: 4px 6px !important;">
+                            {{ task.total_cumplidas if task.es_grupo else (task.medidas|selectattr('completada', 'true')|list|count) }}
+                        </td>
+                        <!-- Avance -->
+                        <td style="text-align: center; padding: 4px 6px !important;">
+                            {% set p = task.grupo_progreso if task.es_grupo else (task.progreso or 0) %}
+                            {% set dot_color = '#ef4444' if p < 25 else '#f59e0b' if p < 70 else '#3b82f6' if p <
+                                100 else '#10b981' %} <div
+                                style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                                <div
+                                    style="width: 8px; height: 8px; border-radius: 50%; background: {{ dot_color }}; box-shadow: 0 0 4px {{ dot_color }};">
+                                </div>
+                                <span style="font-size: 0.58rem; font-weight: 850; color: {{ dot_color }};">{{ p
+                                    }}%</span>
+                            </div>
+                        </td>
+                        <!-- Observaciones -->
+                        <td style="max-width: 130px; font-size: 0.52rem; color: #6b7280; font-style: italic; font-weight: 600; padding: 4px 6px !important;">
+                            {{ (task.notas_libres[:60] + '...') if task.notas_libres and task.notas_libres|length > 60 else
+                            (task.notas_libres or 'Sin observaciones') }}
+                        </td>
+                        <!-- Plazo -->
+                        {% if task.esta_retrasada %}
+                        <td
+                            style="text-align: center; font-size: 0.65rem; background: rgba(220,53,69,0.15) !important; border-radius: 0 12px 12px 0;">
+                            {% else %}
+                        <td style="text-align: center; font-size: 0.54rem; padding: 4px 6px !important;">
+                            {% endif %}
+                            <div style="opacity: 0.7; font-weight: 700; color: #555;">{{ task.fecha_inicio.strftime('%d/%m/%y') if
+                                task.fecha_inicio else 'S/I' }}</div>
+                            <div style="font-weight: 900; color: {{ '#ef4444' if task.esta_retrasada else 'var(--primary)' }};">
+                                {{ task.fecha_fin.strftime('%d/%m/%y') if task.fecha_fin else 'S/F' }}
+                            </div>
+                        </td>
+                    </tr>
+        {% else %}
+        <tr>
+            <td colspan="10" style="text-align: center; padding: 30px; opacity: 0.5; font-size: 0.8rem;">
+                <i class="fas fa-inbox" style="font-size: 1.5rem; display: block; margin-bottom: 8px;"></i>
+                No hay asignaciones que mostrar con los filtros actuales.
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+        </table>
+    </div>
+
+        <!-- PAGINACIÓN -->
+        {% if pagination and pagination.pages > 1 %}
+        <div style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; padding: 10px;">
+            {% if pagination.has_prev %}
+            <button hx-get="{{ url_for('tasks.index', tab='estadisticas', stats_tab='detalles', page=pagination.prev_num, **params) }}"
+                    hx-target="#statsDetailsContainer" hx-swap="outerHTML"
+                    class="btn-neumorphic neumorphic" style="padding: 4px 12px; font-size: 0.65rem;">
+                <i class="fas fa-chevron-left"></i> Anterior
+            </button>
+            {% endif %}
+
+            <span style="font-size: 0.75rem; font-weight: 800; color: #475569;">
+                Página {{ pagination.page }} de {{ pagination.pages }}
+            </span>
+
+            {% if pagination.has_next %}
+            <button hx-get="{{ url_for('tasks.index', tab='estadisticas', stats_tab='detalles', page=pagination.next_num, **params) }}"
+                    hx-target="#statsDetailsContainer" hx-swap="outerHTML"
+                    class="btn-neumorphic neumorphic" style="padding: 4px 12px; font-size: 0.65rem;">
+                Siguiente <i class="fas fa-chevron-right"></i>
+            </button>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
