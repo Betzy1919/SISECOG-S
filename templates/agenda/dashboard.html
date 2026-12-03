@@ -1,0 +1,1511 @@
+{% extends "base.html" if full_layout|default(True) else "base_empty.html" %}
+
+{% block extra_css %}
+<style>
+  /* ════════════════════════════════════════════════════════════════════════
+     DASHBOARD EJECUTIVO HORIZONTAL DE AGENDAS - SISECOG
+     Matriz Semanal Horizontal (Días arriba de cada Agenda)
+     Identidad Cromática Viva por Frente + Gráficos de Abordajes y Despliegues
+  ════════════════════════════════════════════════════════════════════════ */
+  :root {
+    --ag-bg: #e0e5ec;
+    --ag-surface: #e0e5ec;
+    --ag-shadow-out: 8px 8px 16px #c8cdd3, -8px -8px 16px #ffffff;
+    --ag-shadow-in: inset 3px 3px 6px #c8cdd3, inset -3px -3px 6px #ffffff;
+    --ag-shadow-sm: 4px 4px 8px #c8cdd3, -4px -4px 8px #ffffff;
+    --ag-shadow-card: 6px 6px 14px rgba(166, 175, 195, 0.55), -6px -6px 14px rgba(255, 255, 255, 0.85);
+
+    /* ── PALETA CROMÁTICA VIVA POR CADA AGEDA ── */
+    /* 1. Ministerial: Azul Rey Eléctrico */
+    --col-min: #2563eb;
+    --col-min-dark: #1d4ed8;
+    --grad-min: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+    --bg-min: rgba(37, 99, 235, 0.1);
+
+    /* 2. Personal Directora: Turquesa / Cyan Sistema (#41cdd2) */
+    --col-per: #0891b2;
+    --col-per-dark: #0e7490;
+    --grad-per: linear-gradient(135deg, #0891b2 0%, #41cdd2 100%);
+    --bg-per: rgba(65, 205, 210, 0.12);
+
+    /* 3. FONPESCA Semanal: Verde Esmeralda Pesquero */
+    --col-fp: #059669;
+    --col-fp-dark: #047857;
+    --grad-fp: linear-gradient(135deg, #047857 0%, #10b981 100%);
+    --bg-fp: rgba(5, 150, 105, 0.1);
+
+    /* 4. Regional 24 Estados: Naranja / Coral Territorial */
+    --col-reg: #ea580c;
+    --col-reg-dark: #c2410c;
+    --grad-reg: linear-gradient(135deg, #c2410c 0%, #fb923c 100%);
+    --bg-reg: rgba(234, 88, 12, 0.1);
+
+    --ag-dark: #1e293b;
+    --ag-muted: #64748b;
+  }
+
+  .ag-dash-container {
+    padding: 2px 4px 14px 4px;
+    color: var(--ag-dark);
+  }
+
+  /* ── 1. BARRA SUPERIOR COMPACTA (TÍTULO + CONTROL SEMANA) ── */
+  .ag-top-bar {
+    background: var(--ag-surface);
+    border-radius: 14px;
+    padding: 8px 14px;
+    box-shadow: var(--ag-shadow-out);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+  }
+
+  .ag-top-title {
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: var(--ag-dark);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: -0.02em;
+  }
+
+  .ag-top-week-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ag-week-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--ag-surface);
+    box-shadow: var(--ag-shadow-sm);
+    color: var(--ag-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    font-size: 0.8rem;
+    transition: all 0.2s ease;
+  }
+
+  .ag-week-btn:hover {
+    color: var(--col-min);
+    transform: translateY(-2px);
+    box-shadow: 4px 4px 8px #c8cdd3, -4px -4px 8px #ffffff;
+    text-decoration: none;
+  }
+
+  .ag-week-title-badge {
+    background: var(--ag-surface);
+    box-shadow: var(--ag-shadow-in);
+    padding: 6px 14px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--ag-dark);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ag-badge-current {
+    background: var(--col-min);
+    color: #ffffff;
+    font-size: 0.6rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 10px;
+    text-transform: uppercase;
+  }
+
+  .ag-today-btn {
+    background: var(--ag-surface);
+    box-shadow: var(--ag-shadow-sm);
+    padding: 5px 11px;
+    border-radius: 9px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--col-min);
+    text-decoration: none;
+    transition: all 0.2s ease;
+  }
+
+  .ag-today-btn:hover {
+    background: var(--col-min);
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  /* ── 2. MENÚ DE NAVEGACIÓN EN UNA SOLA LÍNEA SIN BARRA DE SCROLL ── */
+  .ag-menu-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    width: 100%;
+    background: var(--ag-surface);
+    padding: 6px 8px;
+    border-radius: 14px;
+    box-shadow: var(--ag-shadow-out);
+    margin-bottom: 12px;
+    overflow: hidden;
+    /* Cero barra de scroll */
+  }
+
+  .ag-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--ag-muted);
+    text-decoration: none;
+    background: var(--ag-surface);
+    box-shadow: var(--ag-shadow-sm);
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .ag-menu-btn:hover {
+    color: var(--col-min);
+    transform: translateY(-2px);
+    text-decoration: none;
+    box-shadow: 4px 4px 8px #c8cdd3, -4px -4px 8px #ffffff;
+  }
+
+  .ag-menu-btn.active {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+  }
+
+  .ag-menu-btn.active i {
+    color: #ffffff !important;
+  }
+
+  .ag-badge-menu-count {
+    background: #cbd5e1;
+    color: #334155;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 0.62rem;
+    font-weight: 900;
+  }
+
+  .ag-menu-btn.active .ag-badge-menu-count {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+  }
+
+  /* ── 2.5 BARRA SELECTORA DE FECHAS (NÚMEROS COMO BOTONES DE SELECCIÓN) ── */
+  .ag-date-selector-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--ag-surface);
+    padding: 6px 10px;
+    border-radius: 14px;
+    box-shadow: var(--ag-shadow-out);
+    margin-bottom: 8px;
+    width: 100%;
+    position: relative;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+  }
+
+  .ag-slider-arrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--ag-surface);
+    box-shadow: var(--ag-shadow-sm);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ag-dark);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .ag-slider-arrow:hover {
+    color: var(--col-min);
+    transform: scale(1.08);
+    box-shadow: 2px 2px 6px #c8cdd3, -2px -2px 6px #ffffff;
+  }
+
+  .ag-date-selector-track {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    flex: 1;
+    padding: 2px 2px;
+    scrollbar-width: none;
+  }
+
+  .ag-date-selector-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Botón Ver Toda la Semana */
+  .ag-all-week-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 10px;
+    background: var(--ag-surface);
+    box-shadow: var(--ag-shadow-sm);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    white-space: nowrap;
+    flex-shrink: 0;
+    color: var(--ag-dark);
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+
+  .ag-all-week-btn:hover {
+    transform: translateY(-2px);
+    color: var(--col-min);
+    box-shadow: 3px 3px 8px #c8cdd3, -3px -3px 8px #ffffff;
+  }
+
+  .ag-all-week-btn.active {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+    border-color: rgba(255, 255, 255, 0.4);
+  }
+
+  .ag-all-week-btn.active i {
+    color: #ffffff !important;
+  }
+
+  /* Botones con Números de Fechas */
+  .ag-day-num-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 10px;
+    background: var(--ag-surface);
+    box-shadow: var(--ag-shadow-sm);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    white-space: nowrap;
+    flex-shrink: 0;
+    color: var(--ag-dark);
+  }
+
+  .ag-day-num-btn:hover {
+    transform: translateY(-2px);
+    color: var(--col-min);
+    box-shadow: 3px 3px 8px #c8cdd3, -3px -3px 8px #ffffff;
+  }
+
+  .ag-day-num-btn.active {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+    border-color: rgba(255, 255, 255, 0.4);
+  }
+
+  .ag-day-num-btn.is-today:not(.active) {
+    border-color: var(--col-min);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  }
+
+  .ag-dnb-col-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ag-dnb-num {
+    font-size: 1.10rem;
+    font-weight: 900;
+    line-height: 1;
+    font-family: 'Inter', sans-serif;
+    color: inherit;
+  }
+
+  .ag-dnb-col-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.1;
+  }
+
+  .ag-dnb-day {
+    font-size: 0.60rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: inherit;
+    opacity: 0.9;
+  }
+
+  .ag-dnb-badge {
+    background: #e2e8f0;
+    color: #334155;
+    padding: 0px 4px;
+    border-radius: 5px;
+    font-size: 0.55rem;
+    font-weight: 900;
+  }
+
+  .ag-day-num-btn.active .ag-dnb-badge,
+  .ag-all-week-btn.active .ag-dnb-badge {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+  }
+
+  .badge-today {
+    background: var(--col-min) !important;
+    color: #ffffff !important;
+  }
+
+  /* Banner de Filtro Activo */
+  .ag-filter-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(37, 99, 235, 0.08);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    border-radius: 12px;
+    padding: 6px 14px;
+    margin-bottom: 10px;
+    box-shadow: var(--ag-shadow-sm);
+  }
+
+  /* Animación de Enfoque / Resaltado al Redirigir */
+  @keyframes pulseHighlight {
+    0% {
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7);
+      transform: scale(1);
+    }
+
+    40% {
+      box-shadow: 0 0 16px 5px rgba(37, 99, 235, 0.45);
+      border-color: var(--col-min) !important;
+      transform: scale(1.015);
+    }
+
+    100% {
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+      transform: scale(1);
+    }
+  }
+
+  .ag-cell-focused {
+    animation: pulseHighlight 2s ease-in-out;
+    border-color: var(--col-min) !important;
+    position: relative;
+    z-index: 5;
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     3. MATRIZ SEMANAL (DÍAS AL LADO IZQUIERDO, AGENDAS ARRIBA)
+  ══════════════════════════════════════════════════════════════════════ */
+  .ag-master-week-table {
+    background: var(--ag-surface);
+    border-radius: 18px;
+    box-shadow: var(--ag-shadow-card);
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    margin-bottom: 12px;
+    width: 100%;
+    max-height: 480px;
+    /* Altura óptima que evita que se tenga que bajar la página */
+    overflow-y: auto;
+    /* Barra desplazadora hacia abajo activa */
+    overflow-x: hidden;
+    /* Cero desplazamiento a la derecha */
+    scroll-behavior: smooth;
+    position: relative;
+    transition: max-height 0.25s ease;
+  }
+
+  /* Barra desplazadora vertical ergonómica y estilizada */
+  .ag-master-week-table::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .ag-master-week-table::-webkit-scrollbar-track {
+    background: #e2e8f0;
+    border-radius: 8px;
+    margin: 6px 0;
+  }
+
+  .ag-master-week-table::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 8px;
+    border: 2px solid #e2e8f0;
+  }
+
+  .ag-master-week-table::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+  }
+
+  .ag-grid-transposed {
+    display: grid;
+    grid-template-columns: 130px repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Esquina Superior Izquierda (Días / Semana) - Fijada arriba al deslizar */
+  .ag-head-corner {
+    background: #e2e8f0;
+    box-shadow: var(--ag-shadow-in);
+    border-radius: 12px;
+    padding: 9px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    min-width: 0;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .ag-head-corner-title {
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--ag-dark);
+  }
+
+  .ag-head-corner-sub {
+    font-size: 0.55rem;
+    color: var(--ag-muted);
+    font-weight: 700;
+  }
+
+  /* Cabeceras de las 4 Agendas (Arriba) - Fijadas arriba al deslizar */
+  .ag-col-agenda-header {
+    background: #eef2f6;
+    border-radius: 12px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    box-shadow: var(--ag-shadow-sm);
+    text-decoration: none !important;
+    border-top: 4px solid var(--col-min);
+    transition: all 0.22s ease;
+    min-width: 0;
+    overflow: hidden;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .ag-col-agenda-header:hover {
+    transform: translateY(-2px);
+    box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.12);
+  }
+
+  .ag-col-agenda-header.min-head {
+    border-top-color: var(--col-min);
+  }
+
+  .ag-col-agenda-header.per-head {
+    border-top-color: var(--col-per);
+  }
+
+  .ag-col-agenda-header.fp-head {
+    border-top-color: var(--col-fp);
+  }
+
+  .ag-col-agenda-header.reg-head {
+    border-top-color: var(--col-reg);
+  }
+
+  .ag-cag-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  }
+
+  .ag-cag-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .ag-cag-title {
+    font-size: 0.78rem;
+    font-weight: 900;
+    line-height: 1.15;
+    color: var(--ag-dark);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ag-cag-sub {
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: var(--ag-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ag-cag-badge {
+    margin-left: auto;
+    font-size: 0.65rem;
+    font-weight: 900;
+    padding: 3px 7px;
+    border-radius: 8px;
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+
+  /* Columna Lateral Izquierda: Tarjetas de los Días */
+  .ag-side-day-cell {
+    background: rgba(255, 255, 255, 0.65);
+    border-radius: 12px;
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.8), 2px 2px 4px rgba(166, 175, 195, 0.2);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .ag-side-day-cell:hover {
+    transform: translateY(-2px);
+    background: #ffffff;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  }
+
+  .ag-side-day-cell.is-today {
+    background: #ffffff;
+    border-color: var(--col-min);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  }
+
+  .ag-side-day-name {
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--ag-muted);
+  }
+
+  .ag-side-day-cell.is-today .ag-side-day-name {
+    color: var(--col-min);
+  }
+
+  .ag-side-day-date {
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: var(--ag-dark);
+    line-height: 1.1;
+    margin: 2px 0;
+  }
+
+  .ag-side-day-cell.is-today .ag-side-day-date {
+    color: var(--col-min);
+  }
+
+  .ag-side-day-badge {
+    display: inline-block;
+    font-size: 0.52rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 6px;
+    margin-top: 1px;
+  }
+
+  /* Celdas de eventos dentro de la matriz */
+  .ag-day-events-cell {
+    background: rgba(255, 255, 255, 0.45);
+    border-radius: 12px;
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 85px;
+    box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.8), 1px 1px 3px rgba(166, 175, 195, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    transition: background 0.2s ease;
+    min-width: 0;
+  }
+
+  .ag-day-events-cell.cell-today {
+    background: rgba(255, 255, 255, 0.85);
+    border-color: rgba(37, 99, 235, 0.3);
+  }
+
+  .ag-cell-ev-card {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 6px 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border-left: 3px solid var(--col-min);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .ag-cell-ev-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+  }
+
+  .item-border-min {
+    border-left-color: var(--col-min);
+  }
+
+  .item-border-per {
+    border-left-color: var(--col-per);
+  }
+
+  .item-border-fp {
+    border-left-color: var(--col-fp);
+  }
+
+  .item-border-reg {
+    border-left-color: var(--col-reg);
+  }
+
+  .ag-cev-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 1px;
+    min-width: 0;
+  }
+
+  .ag-cev-badge {
+    font-size: 0.54rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .badge-min {
+    background: rgba(37, 99, 235, 0.12);
+    color: var(--col-min);
+  }
+
+  .badge-per {
+    background: rgba(5, 150, 105, 0.12);
+    color: var(--col-per);
+  }
+
+  .badge-fp {
+    background: rgba(5, 150, 105, 0.12);
+    color: var(--col-fp);
+  }
+
+  .badge-reg {
+    background: rgba(234, 88, 12, 0.12);
+    color: var(--col-reg);
+  }
+
+  .ag-cev-time {
+    font-size: 0.58rem;
+    font-weight: 800;
+    color: var(--ag-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+    margin-left: auto;
+  }
+
+  .ag-cev-monto {
+    font-size: 0.58rem;
+    font-weight: 900;
+    color: #059669;
+    background: #ecfdf5;
+    padding: 1px 4px;
+    border-radius: 4px;
+    white-space: nowrap;
+    margin-left: auto;
+  }
+
+  .ag-cev-title {
+    font-size: 0.70rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.22;
+    margin-bottom: 2px;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .ag-cev-meta {
+    font-size: 0.58rem;
+    color: #475569;
+    line-height: 1.18;
+    white-space: normal;
+    word-break: break-word;
+    display: flex;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .ag-cev-meta i {
+    margin-top: 2px;
+    font-size: 0.54rem;
+    flex-shrink: 0;
+  }
+
+  .ag-cev-meta span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ag-cev-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2px;
+    padding-top: 2px;
+    border-top: 1px dashed rgba(203, 213, 225, 0.6);
+    min-width: 0;
+  }
+
+  .ag-cev-chip-status {
+    font-size: 0.50rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #64748b;
+    background: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .ag-cev-btn-view {
+    font-size: 0.54rem;
+    font-weight: 800;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    opacity: 0.9;
+    white-space: nowrap;
+  }
+
+  .ag-cell-ev-card:hover .ag-cev-btn-view {
+    opacity: 1;
+    color: #1d4ed8;
+  }
+
+  .ag-cev-empty {
+    color: #cbd5e1;
+    text-align: center;
+    margin: auto;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     4. PANEL DE OPERATIVIDAD EN TERRITORIO (ABORDAJES Y DESPLIEGUES)
+  ══════════════════════════════════════════════════════════════════════ */
+  .ag-analytics-full-card {
+    background: var(--ag-surface);
+    border-radius: 18px;
+    padding: 16px 20px;
+    box-shadow: var(--ag-shadow-card);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    margin-bottom: 14px;
+  }
+
+  .ag-mp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  }
+
+  .ag-mp-title {
+    font-size: 0.82rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--ag-dark);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ag-kpi-chips-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 768px) {
+    .ag-kpi-chips-row {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .ag-kpi-minichip {
+    background: rgba(255, 255, 255, 0.65);
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+    box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.8), 2px 2px 4px rgba(166, 175, 195, 0.2);
+  }
+
+  .ag-km-num {
+    font-size: 1.35rem;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .ag-km-lbl {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: var(--ag-muted);
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  .ag-chart-holder-full {
+    position: relative;
+    height: 190px;
+    width: 100%;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid ag-dash-container">
+
+  <!-- ── 1. BARRA SUPERIOR COMPACTA (TÍTULO + CONTROL SEMANA) ── -->
+  <div class="ag-top-bar" style="width: 100%;">
+    <h1 class="ag-top-title">
+      <i class="fas fa-layer-group text-primary"></i>
+      <span>Tablero Ejecutivo de Agendas</span>
+    </h1>
+
+    <div class="d-flex align-items-center" style="gap:6px;">
+      <a href="{{ url_for('agenda.tablero_exportar_pdf', semana=start_of_week.isoformat()) }}"
+        class="btn-action-reg btn-pdf" title="Descargar PDF"
+        style="padding:4px 9px;font-size:0.68rem;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;background:#ef4444;color:white;font-weight:700;">
+        <i class="fas fa-file-pdf mr-1"></i>PDF
+      </a>
+      <a href="{{ url_for('agenda.tablero_exportar_excel', semana=start_of_week.isoformat()) }}"
+        class="btn-action-reg btn-excel" title="Descargar Excel"
+        style="padding:4px 9px;font-size:0.68rem;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;background:#10b981;color:white;font-weight:700;">
+        <i class="fas fa-file-excel mr-1"></i>EXCEL
+      </a>
+      <a href="{{ url_for('agenda.tablero_exportar_word', semana=start_of_week.isoformat()) }}" class="btn-action-reg"
+        title="Descargar Word"
+        style="padding:4px 9px;font-size:0.68rem;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;background:linear-gradient(135deg,#2563eb,#3b82f6);color:white;font-weight:700;">
+        <i class="fas fa-file-word mr-1"></i>WORD
+      </a>
+    </div>
+
+    <div class="ag-top-week-nav">
+      <a href="{{ url_for('agenda.index', semana=prev_week.isoformat()) }}" class="ag-week-btn" title="Semana Anterior">
+        <i class="fas fa-chevron-left"></i>
+      </a>
+
+      <div class="ag-week-title-badge">
+        <i class="far fa-calendar-alt text-primary"></i>
+        <span>Semana: {{ start_of_week.strftime('%d/%m') }} al {{ end_of_week.strftime('%d/%m/%Y') }}</span>
+        {% if start_of_week <= today <=end_of_week %} <span class="ag-badge-current">En Curso</span>
+          {% else %}
+          <a href="{{ url_for('agenda.index') }}" class="ag-today-btn">
+            <i class="fas fa-undo-alt mr-1"></i>Hoy
+          </a>
+          {% endif %}
+      </div>
+
+      <a href="{{ url_for('agenda.index', semana=next_week.isoformat()) }}" class="ag-week-btn"
+        title="Semana Siguiente">
+        <i class="fas fa-chevron-right"></i>
+      </a>
+
+      <form method="get" action="{{ url_for('agenda.index') }}" class="d-inline-flex m-0">
+        <input type="date" name="semana" value="{{ start_of_week.isoformat() }}"
+          style="background:#e0e5ec;border:none;box-shadow:inset 2px 2px 4px #c8cdd3, inset -2px -2px 4px #ffffff;border-radius:8px;padding:3px 7px;font-size:0.68rem;font-weight:700;color:#1e293b;"
+          onchange="this.form.submit()" title="Ir a fecha específica">
+      </form>
+    </div>
+  </div>
+
+  <!-- ── 2. MENÚ DE NAVEGACIÓN EN UNA SOLA LÍNEA SIN BARRA DE SCROLL ── -->
+  <div class="ag-menu-strip" style="width: 101%;">
+    {% if not current_user.es_usuario_estadal and not current_user.es_director_fonpesca %}
+    <a href="{{ url_for('agenda.index') }}" class="ag-menu-btn active" title="Tablero General">
+      <i class="fas fa-th-large"></i>
+      <span>Tablero General</span>
+    </a>
+    <a href="{{ url_for('agenda.ministerial') }}" class="ag-menu-btn" title="Agenda Ministerial"
+      hx-get="{{ url_for('agenda.ministerial') }}" hx-target=".content-wrapper" hx-push-url="true">
+      <i class="fas fa-crown" style="color:var(--col-min);"></i>
+      <span>Agenda Ministerial</span>
+      <span class="ag-badge-menu-count">{{ stats.ministerial.total }}</span>
+    </a>
+    <a href="{{ url_for('agenda.personal') }}" class="ag-menu-btn" title="Agenda Personal Directora"
+      hx-get="{{ url_for('agenda.personal') }}" hx-target=".content-wrapper" hx-push-url="true">
+      <i class="fas fa-user-tie" style="color:var(--col-per);"></i>
+      <span>Agenda Personal</span>
+      <span class="ag-badge-menu-count">{{ stats.personal.total }}</span>
+    </a>
+    {% endif %}
+    {% if not current_user.es_usuario_estadal %}
+    <a href="{{ url_for('agenda.fonpesca') }}" class="ag-menu-btn" title="Agenda Semanal FONPESCA"
+      hx-get="{{ url_for('agenda.fonpesca') }}" hx-target=".content-wrapper" hx-push-url="true">
+      <i class="fas fa-fish" style="color:var(--col-fp);"></i>
+      <span>Agenda FONPESCA</span>
+      <span class="ag-badge-menu-count">{{ stats.fonpesca.total }}</span>
+    </a>
+    {% endif %}
+    {% if not current_user.es_director_fonpesca %}
+    <a href="{{ url_for('agenda.regional') }}" class="ag-menu-btn" title="Agenda Regional 24 Estados"
+      hx-get="{{ url_for('agenda.regional') }}" hx-target=".content-wrapper" hx-push-url="true">
+      <i class="fas fa-map-marked-alt" style="color:var(--col-reg);"></i>
+      <span>Agenda Regional</span>
+      <span class="ag-badge-menu-count">{{ stats.regional.total }}</span>
+    </a>
+    {% endif %}
+  </div>
+
+  <!-- ── 2.5 BARRA SELECTORA DE FECHAS (NÚMEROS COMO BOTONES DE SELECCIÓN) ── -->
+  <div class="ag-date-selector-bar">
+    <button type="button" class="ag-slider-arrow prev" onclick="deslizarBarraDias(-1)"
+      title="Deslizar fechas a la izquierda">
+      <i class="fas fa-chevron-left"></i>
+    </button>
+    <div class="ag-date-selector-track" id="agDaySliderTrack">
+      <!-- Opción: Toda la Semana -->
+      <button type="button" class="ag-all-week-btn active" id="btnDiaTodos" onclick="filtrarSoloFecha(-1)"
+        title="Ver toda la semana completa">
+        <i class="fas fa-calendar-week mr-1 text-primary"></i>
+        <span>Toda la Semana</span>
+        <span class="ag-dnb-badge ml-1">{{ total_eventos_semana }} ev.</span>
+      </button>
+
+      <!-- Botones por Número de Fecha -->
+      {% for d in dias_semana %}
+      <button type="button" class="ag-day-num-btn {% if d.es_hoy %}is-today{% endif %}" id="btnDia-{{ loop.index0 }}"
+        onclick="filtrarSoloFecha({{ loop.index0 }})"
+        title="Filtrar y ver solo el {{ d.nombre }} {{ d.fecha.strftime('%d/%m') }}">
+        <div class="ag-dnb-col-num">
+          <span class="ag-dnb-num">{{ d.fecha.strftime('%d') }}</span>
+        </div>
+        <div class="ag-dnb-col-meta">
+          <span class="ag-dnb-day">{{ d.nombre[:3] }}</span>
+          {% if d.es_hoy %}
+          <span class="ag-dnb-badge badge-today">Hoy</span>
+          {% else %}
+          <span class="ag-dnb-badge">{{ d.total }}</span>
+          {% endif %}
+        </div>
+      </button>
+      {% endfor %}
+    </div>
+    <button type="button" class="ag-slider-arrow next" onclick="deslizarBarraDias(1)"
+      title="Deslizar fechas a la derecha">
+      <i class="fas fa-chevron-right"></i>
+    </button>
+  </div>
+
+  <!-- Banner Informativo de Fecha Filtrada -->
+  <div id="agBannerFiltroFecha" class="ag-filter-banner" style="display:none;">
+    <div class="d-flex align-items-center">
+      <i class="fas fa-calendar-check text-primary mr-2" style="font-size:0.95rem;"></i>
+      <span id="agBannerFiltroTexto" style="font-size:0.75rem;font-weight:700;color:#1e293b;"></span>
+    </div>
+    <button type="button" class="btn btn-xs btn-outline-primary" onclick="filtrarSoloFecha(-1)"
+      style="border-radius:8px;padding:2px 10px;font-size:0.68rem;font-weight:800;">
+      <i class="fas fa-eye mr-1"></i>Ver Toda la Semana
+    </button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       3. MATRIZ SEMANAL (DÍAS AL LADO IZQUIERDO, AGENDAS ARRIBA)
+       CON BARRA DESPLAZADORA VERTICAL HACIA ABAJO
+  ══════════════════════════════════════════════════════════════════════ -->
+  <div class="ag-master-week-table" id="agMasterWeekTable">
+    <div class="ag-grid-transposed">
+
+      <!-- Fila 0: Esquina Superior Izquierda + Cabecera de las 4 Agendas Arriba -->
+      <div class="ag-head-corner">
+        <span class="ag-head-corner-title"><i class="far fa-calendar-alt text-primary mr-1"></i>Días</span>
+        <span class="ag-head-corner-sub">Semana Activa</span>
+      </div>
+
+      <!-- Cabecera Columna 1: 👑 Agenda Ministerial (Arriba) -->
+      <a href="{{ url_for('agenda.ministerial') }}" class="ag-col-agenda-header min-head"
+        hx-get="{{ url_for('agenda.ministerial') }}" hx-target=".content-wrapper" hx-push-url="true"
+        title="Ver Agenda Ministerial">
+        <div class="ag-cag-icon" style="background:var(--grad-min);"><i class="fas fa-crown"></i></div>
+        <div class="ag-cag-info">
+          <span class="ag-cag-title">Ministerial</span>
+          <span class="ag-cag-sub">Ministro</span>
+        </div>
+        <span class="ag-cag-badge" style="background:var(--col-min);">
+          {{ eventos_ministerial|length }} ev.
+        </span>
+      </a>
+
+      <!-- Cabecera Columna 2: 💼 Agenda Personal (Arriba) -->
+      <a href="{{ url_for('agenda.personal') }}" class="ag-col-agenda-header per-head"
+        hx-get="{{ url_for('agenda.personal') }}" hx-target=".content-wrapper" hx-push-url="true"
+        title="Ver Agenda Personal Directora">
+        <div class="ag-cag-icon" style="background:var(--grad-per);"><i class="fas fa-user-tie"></i></div>
+        <div class="ag-cag-info">
+          <span class="ag-cag-title">Personal</span>
+          <span class="ag-cag-sub">Directora Ejecutiva</span>
+        </div>
+        <span class="ag-cag-badge" style="background:var(--col-per);">
+          {{ eventos_personal|length }} ev.
+        </span>
+      </a>
+
+      <!-- Cabecera Columna 3: 🐟 Agenda Semanal FONPESCA (Arriba) -->
+      <a href="{{ url_for('agenda.fonpesca') }}" class="ag-col-agenda-header fp-head"
+        hx-get="{{ url_for('agenda.fonpesca') }}" hx-target=".content-wrapper" hx-push-url="true"
+        title="Ver Agenda Semanal FONPESCA">
+        <div class="ag-cag-icon" style="background:var(--grad-fp);"><i class="fas fa-fish"></i></div>
+        <div class="ag-cag-info">
+          <span class="ag-cag-title">FONPESCA</span>
+          <span class="ag-cag-sub">Semanal</span>
+        </div>
+        <span class="ag-cag-badge" style="background:var(--col-fp);">
+          {{ eventos_fonpesca|length }} activ.
+        </span>
+      </a>
+
+      <!-- Cabecera Columna 4: 🗺️ Agenda Regional (Arriba) -->
+      <a href="{{ url_for('agenda.regional') }}" class="ag-col-agenda-header reg-head"
+        hx-get="{{ url_for('agenda.regional') }}" hx-target=".content-wrapper" hx-push-url="true"
+        title="Ver Agenda Regional 24 Estados">
+        <div class="ag-cag-icon" style="background:var(--grad-reg);"><i class="fas fa-map-marked-alt"></i></div>
+        <div class="ag-cag-info">
+          <span class="ag-cag-title">Regional</span>
+          <span class="ag-cag-sub">24 Estados</span>
+        </div>
+        <span class="ag-cag-badge" style="background:var(--col-reg);">
+          {{ eventos_regional|length }} rep.
+        </span>
+      </a>
+
+      <!-- Filas 1 a 7: Cada día de la semana con sus 4 agendas -->
+      {% for d in dias_semana %}
+
+      <!-- Columna 0: Ficha del Día al Lado Izquierdo -->
+      <div class="ag-side-day-cell {% if d.es_hoy %}is-today{% endif %}" id="side-dia-{{ loop.index0 }}"
+        data-dia-idx="{{ loop.index0 }}" onclick="filtrarSoloFecha({{ loop.index0 }})"
+        title="Clic para ver solo las actividades del {{ d.nombre }}">
+        <div class="ag-side-day-name">{{ d.nombre }}</div>
+        <div class="ag-side-day-date">{{ d.fecha.strftime('%d/%m') }}</div>
+        {% if d.es_hoy %}
+        <span class="ag-side-day-badge badge-primary">Hoy</span>
+        {% else %}
+        <span class="ag-side-day-badge" style="background:#e2e8f0;color:#475569;">{{ d.total }} ev.</span>
+        {% endif %}
+      </div>
+
+      <!-- Columna 1: Agenda Ministerial del Día -->
+      <div class="ag-day-events-cell {% if d.es_hoy %}cell-today{% endif %}" data-dia-idx="{{ loop.index0 }}">
+        {% if d.ministerial %}
+        {% for ev in d.ministerial %}
+        <div class="ag-cell-ev-card item-border-min" title="{{ ev.titulo }} - {{ ev.responsable }}">
+          <div class="ag-cev-top">
+            <span class="ag-cev-badge badge-min"><i class="fas fa-crown"></i> Despacho</span>
+            <span class="ag-cev-time" style="color:var(--col-min);"><i class="far fa-clock"></i> {{ ev.hora }}</span>
+          </div>
+          <div class="ag-cev-title">{{ ev.titulo }}</div>
+          {% if ev.lugar %}
+          <div class="ag-cev-meta text-primary">
+            <i class="fas fa-map-marker-alt text-danger"></i>
+            <span>{{ ev.lugar }}</span>
+          </div>
+          {% endif %}
+          <div class="ag-cev-meta text-muted" style="font-size:0.58rem;">
+            <i class="fas fa-user-tie text-secondary"></i>
+            <span>{{ ev.responsable }}</span>
+          </div>
+          <div class="ag-cev-footer">
+            <span class="ag-cev-chip-status">{{ ev.estatus }}</span>
+            <a href="{{ url_for('agenda.ministerial') }}" class="ag-cev-btn-view"
+              hx-get="{{ url_for('agenda.ministerial') }}" hx-target=".content-wrapper" hx-push-url="true">
+              <i class="fas fa-arrow-right mr-1"></i>Ver
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="ag-cev-empty">-</div>
+        {% endif %}
+      </div>
+
+      <!-- Columna 2: Agenda Personal del Día -->
+      <div class="ag-day-events-cell {% if d.es_hoy %}cell-today{% endif %}" data-dia-idx="{{ loop.index0 }}">
+        {% if d.personal %}
+        {% for ev in d.personal %}
+        <div class="ag-cell-ev-card item-border-per" title="{{ ev.titulo }} - {{ ev.responsable }}">
+          <div class="ag-cev-top">
+            <span class="ag-cev-badge badge-per"><i class="fas fa-user-tie"></i> Directora</span>
+            <span class="ag-cev-time" style="color:var(--col-per);"><i class="far fa-clock"></i> {{ ev.hora }}</span>
+          </div>
+          <div class="ag-cev-title">{{ ev.titulo }}</div>
+          {% if ev.lugar %}
+          <div class="ag-cev-meta text-primary">
+            <i class="fas fa-building text-info"></i>
+            <span>{{ ev.lugar }}</span>
+          </div>
+          {% endif %}
+          <div class="ag-cev-meta text-muted" style="font-size:0.58rem;">
+            <i class="fas fa-user-check text-secondary"></i>
+            <span>{{ ev.responsable }}</span>
+          </div>
+          <div class="ag-cev-footer">
+            <span class="ag-cev-chip-status">{{ ev.estatus }}</span>
+            <a href="{{ url_for('agenda.personal') }}" class="ag-cev-btn-view" style="color:var(--col-per);"
+              hx-get="{{ url_for('agenda.personal') }}" hx-target=".content-wrapper" hx-push-url="true">
+              <i class="fas fa-arrow-right mr-1"></i>Ver
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="ag-cev-empty">-</div>
+        {% endif %}
+      </div>
+
+      <!-- Columna 3: Agenda FONPESCA del Día -->
+      <div class="ag-day-events-cell {% if d.es_hoy %}cell-today{% endif %}" data-dia-idx="{{ loop.index0 }}">
+        {% if d.fonpesca %}
+        {% for ev in d.fonpesca %}
+        <div class="ag-cell-ev-card item-border-fp" title="{{ ev.titulo }} - {{ ev.responsable }}">
+          <div class="ag-cev-top">
+            <span class="ag-cev-badge badge-fp"><i class="fas fa-fish"></i> {{ ev.subtipo }}</span>
+            <span class="ag-cev-time" style="color:var(--col-fp);"><i class="far fa-clock"></i> {{ ev.hora }}</span>
+          </div>
+          <div class="ag-cev-title">{{ ev.titulo }}</div>
+          {% if ev.lugar %}
+          <div class="ag-cev-meta text-primary">
+            <i class="fas fa-map-pin text-success"></i>
+            <span>{{ ev.lugar }}</span>
+          </div>
+          {% endif %}
+          <div class="ag-cev-meta text-dark" style="font-size:0.6rem;font-weight:700;">
+            <i class="fas fa-id-badge text-muted"></i>
+            <span>{{ ev.responsable }}</span>
+          </div>
+          <div class="ag-cev-footer">
+            <span class="ag-cev-chip-status">{{ ev.estatus }}</span>
+            <a href="{{ url_for('agenda.fonpesca') }}" class="ag-cev-btn-view" style="color:var(--col-fp);"
+              hx-get="{{ url_for('agenda.fonpesca') }}" hx-target=".content-wrapper" hx-push-url="true">
+              <i class="fas fa-arrow-right mr-1"></i>Ver
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="ag-cev-empty">-</div>
+        {% endif %}
+      </div>
+
+      <!-- Columna 4: Agenda Regional del Día -->
+      <div class="ag-day-events-cell {% if d.es_hoy %}cell-today{% endif %}" data-dia-idx="{{ loop.index0 }}">
+        {% if d.regional %}
+        {% for ev in d.regional %}
+        <div class="ag-cell-ev-card item-border-reg" title="{{ ev.titulo }} - {{ ev.responsable }}">
+          <div class="ag-cev-top">
+            <span class="ag-cev-badge badge-reg"><i class="fas fa-map-marked-alt"></i> {{ ev.subtipo }}</span>
+            {% if ev.monto %}
+            <span class="ag-cev-monto"><i class="fas fa-hand-holding-usd"></i> {{ ev.monto }}</span>
+            {% else %}
+            <span class="ag-cev-time"><i class="far fa-check-circle text-success"></i> Reporte</span>
+            {% endif %}
+          </div>
+          <div class="ag-cev-title">{{ ev.titulo }}</div>
+          {% if ev.lugar %}
+          <div class="ag-cev-meta text-primary">
+            <i class="fas fa-globe-americas text-warning"></i>
+            <span>{{ ev.lugar }}</span>
+          </div>
+          {% endif %}
+          <div class="ag-cev-meta text-muted" style="font-size:0.58rem;">
+            <i class="fas fa-shield-alt text-secondary"></i>
+            <span>{{ ev.responsable }}</span>
+          </div>
+          <div class="ag-cev-footer">
+            <span class="ag-cev-chip-status">{{ ev.estatus }}</span>
+            <a href="{{ url_for('agenda.regional') }}" class="ag-cev-btn-view" style="color:var(--col-reg);"
+              hx-get="{{ url_for('agenda.regional') }}" hx-target=".content-wrapper" hx-push-url="true">
+              <i class="fas fa-arrow-right mr-1"></i>Ver
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="ag-cev-empty">-</div>
+        {% endif %}
+      </div>
+
+      {% endfor %}
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       4. GRÁFICOS DE ABORDAJES Y DESPLIEGUES EN TERRITORIO (CUADRO COMPACTO)
+  ══════════════════════════════════════════════════════════════════════ -->
+  <div class="ag-analytics-full-card">
+    <div class="ag-mp-head">
+      <span class="ag-mp-title">
+        <i class="fas fa-chart-bar" style="color:var(--col-fp);"></i>
+        <span>Operatividad en Territorio: Abordajes y Despliegues Realizados</span>
+      </span>
+      <span class="badge"
+        style="background:rgba(5,150,105,0.15);color:var(--col-fp);font-weight:800;font-size:0.7rem;padding:5px 10px;border-radius:10px;">
+        <i class="fas fa-map-marker-alt mr-1"></i>{{ stats.resumen_global.estados_activos }} de 24 Estados con Actividad
+      </span>
+    </div>
+
+    <!-- 4 Indicadores Estratégicos -->
+    <div class="ag-kpi-chips-row mb-0">
+      <div class="ag-kpi-minichip">
+        <div class="ag-km-num" style="color:var(--col-fp);">{{ stats.resumen_global.abordajes_total }}</div>
+        <div class="ag-km-lbl"><i class="fas fa-users mr-1"></i>Abordajes Realizados</div>
+      </div>
+      <div class="ag-kpi-minichip">
+        <div class="ag-km-num" style="color:var(--col-reg);">{{ stats.resumen_global.despliegues_total }}</div>
+        <div class="ag-km-lbl"><i class="fas fa-paper-plane mr-1"></i>Despliegues en Territorio</div>
+      </div>
+      <div class="ag-kpi-minichip">
+        <div class="ag-km-num" style="color:var(--col-min);">{{ stats.resumen_global.traslados_total }}</div>
+        <div class="ag-km-lbl"><i class="fas fa-route mr-1"></i>Traslados de Funcionarios</div>
+      </div>
+      <div class="ag-kpi-minichip">
+        <div class="ag-km-num text-success">${{ "{:,.2f}".format(stats.resumen_global.monto_recuperado) }}</div>
+        <div class="ag-km-lbl"><i class="fas fa-hand-holding-usd mr-1"></i>Monto Recuperado</div>
+      </div>
+    </div>
+
+    <!-- Gráficos Visibles Directamente -->
+    <div class="ag-chart-holder-full mt-3" id="holderGraficoTerritorio">
+      <canvas id="chartAbordajesDespliegues"></canvas>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const diasSemana = {{ dias_semana | tojson
+    }};
+    const stats = {{ stats | tojson }};
+
+    // Exponer al scope global para que los onclick funcionen de inmediato
+    window.agData = {
+      dias: diasSemana,
+      stats: stats
+    };
+
+    // ─────────────────────────────────────────────────────────────
+    // GRÁFICO: ABORDAJES, DESPLIEGUES Y TRASLADOS EN TERRITORIO
+    // ─────────────────────────────────────────────────────────────
+    const ctxAD = document.getElementById('chartAbordajesDespliegues');
+    if (ctxAD) {
+      const abTotal = (stats && stats.resumen_global && stats.resumen_global.abordajes_total) || 0;
+      const despTotal = (stats && stats.resumen_global && stats.resumen_global.despliegues_total) || 0;
+      const trasTotal = (stats && stats.resumen_global && stats.resumen_global.traslados_total) || 0;
+      const asigTotal = (stats && stats.resumen_global && stats.resumen_global.asignaciones_total) || 0;
+
+      // Destruir instancia previa si existe para evitar conflictos al recargar
+      if (window.agChartInst) {
+        window.agChartInst.destroy();
+      }
+
+      window.agChartInst = new Chart(ctxAD, {
+        type: 'bar',
+        data: {
+          labels: [
+            'Abordajes Comunitarios',
+            'Despliegues Territoriales',
+            'Traslados Interurbanos',
+            'Asignaciones Técnicas'
+          ],
+          datasets: [{
+            label: 'Total Realizados / Registrados',
+            data: [abTotal, despTotal, trasTotal, asigTotal],
+            backgroundColor: [
+              '#059669', // Verde FONPESCA
+              '#ea580c', // Naranja Regional
+              '#2563eb', // Azul Ministerial
+              '#10b981'  // Verde Personal
+            ],
+            borderRadius: 8,
+            barThickness: 32
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (c) { return ` ${c.parsed.y} actividades registradas`; }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 10, weight: '700' }, color: '#334155' }
+            },
+            y: {
+              beginAtZero: true,
+              suggestedMax: 5,
+              ticks: { stepSize: 1, font: { size: 9 }, color: '#64748b' },
+              grid: { color: 'rgba(148, 163, 184, 0.18)' }
+            }
+          }
+        }
+      });
+    }
+
+  }) ();
+
+    // ─────────────────────────────────────────────────────────────
+    // FILTRADO POR NÚMERO DE FECHA (MUESTRA SOLO LO DE ESA FECHA)
+    // ─────────────────────────────────────────────────────────────
+    function filtrarSoloFecha(index) {
+      const tableContainer = document.getElementById('agMasterWeekTable');
+      const banner = document.getElementById('agBannerFiltroFecha');
+      const bannerTexto = document.getElementById('agBannerFiltroTexto');
+
+      // Desmarcar todos los botones
+      document.querySelectorAll('.ag-day-num-btn, .ag-all-week-btn').forEach(b => b.classList.remove('active'));
+
+      if (index === -1) {
+        // 1. Mostrar Toda la Semana completa
+        const btnTodos = document.getElementById('btnDiaTodos');
+        if (btnTodos) btnTodos.classList.add('active');
+
+        document.querySelectorAll('[data-dia-idx]').forEach(el => {
+          el.style.display = '';
+        });
+
+        if (banner) banner.style.display = 'none';
+
+        if (tableContainer) {
+          tableContainer.style.maxHeight = '480px';
+          tableContainer.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+
+      // 2. Activar botón del día seleccionado
+      const btnActivo = document.getElementById('btnDia-' + index);
+      if (btnActivo) {
+        btnActivo.classList.add('active');
+        btnActivo.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+
+      // 3. Ocultar todas las filas excepto la del día index
+      for (let i = 0; i < 7; i++) {
+        const celdas = document.querySelectorAll(`[data-dia-idx="${i}"]`);
+        if (i === index) {
+          celdas.forEach(el => {
+            el.style.display = '';
+            el.classList.remove('ag-cell-focused');
+            void el.offsetWidth; // Forzar reflow para animación
+            el.classList.add('ag-cell-focused');
+            setTimeout(() => el.classList.remove('ag-cell-focused'), 2500);
+          });
+        } else {
+          celdas.forEach(el => {
+            el.style.display = 'none';
+          });
+        }
+      }
+
+      // 4. Mostrar banner explicativo con botón para restaurar
+      if (window.agData && window.agData.dias && window.agData.dias[index]) {
+        const d = window.agData.dias[index];
+        const fParts = (d.fecha_iso || String(d.fecha)).split('T')[0].split('-');
+        const fDisplay = fParts.length === 3 ? `${fParts[2]}/${fParts[1]}/${fParts[0]}` : d.fecha_iso;
+        if (bannerTexto) {
+          bannerTexto.innerHTML = `Visualizando únicamente: <strong class="text-primary">${d.nombre} (${fDisplay})</strong> &bull; <span class="badge badge-primary font-weight-bold">${d.total || 0} actividades en total</span>`;
+        }
+        if (banner) banner.style.display = 'flex';
+      }
+
+      // 5. Ajustar contenedor para que no requiera scroll de página
+      if (tableContainer) {
+        tableContainer.style.maxHeight = 'none';
+        tableContainer.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function deslizarBarraDias(direccion) {
+      const track = document.getElementById('agDaySliderTrack');
+      if (track) {
+        track.scrollBy({ left: direccion * 220, behavior: 'smooth' });
+      }
+    }
+
+    // Asignar al objeto global window para máxima compatibilidad
+    window.filtrarSoloFecha = filtrarSoloFecha;
+    window.seleccionarDiaFiltro = filtrarSoloFecha;
+    window.deslizarBarraDias = deslizarBarraDias;
+  </script>
+</div>
+{% endblock %}

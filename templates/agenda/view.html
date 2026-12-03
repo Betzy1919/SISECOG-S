@@ -1,0 +1,72 @@
+{% if not fragment %}
+{% extends "base.html" if full_layout|default(True) else "base_empty.html" %}
+{% endif %}
+
+{% block content %}
+<div class="{{ 'container py-4' if not fragment else '' }}" style="{{ 'max-width: 800px;' if not fragment else '' }}">
+    {% if not fragment %}
+    <!-- Back Button -->
+    <div class="mb-4">
+        <a href="{{ url_for('main.dashboard') }}" hx-get="{{ url_for('main.dashboard') }}" hx-target=".content-wrapper" hx-push-url="true" class="btn-neumorphic neumorphic py-2 px-4" style="font-size: 0.85rem;">
+            <i class="fas fa-arrow-left me-2"></i> Volver al Panel
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Event Card -->
+    <div class="card {{ 'neumorphic' if not fragment else '' }} p-2" style="border-radius: 20px; border:none; background:transparent; box-shadow:none;">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+                <span class="badge mb-2" style="background: {{ 'rgba(99, 102, 241, 0.15)' if item.tipo == 'preestablecida' else 'rgba(16, 185, 129, 0.15)' }}; color: {{ '#4f46e5' if item.tipo == 'preestablecida' else '#059669' }}; font-weight: 800; font-size: 0.65rem; text-transform: uppercase;">
+                    <i class="fas {{ 'fa-landmark' if item.tipo == 'preestablecida' else 'fa-user' }} me-1"></i>
+                    {{ 'Ministerial' if item.tipo == 'preestablecida' else 'Propio' }}
+                </span>
+                <h2 style="font-size: 1.4rem; font-weight: 900; color: var(--text-color); margin: 0;">{{ item.titulo }}</h2>
+            </div>
+            <div class="text-end">
+                <div style="font-size: 0.75rem; font-weight: 800; color: var(--primary);">
+                    <i class="fas fa-calendar-day me-1"></i> {{ item.fecha_programada.strftime('%d/%m/%Y') if item.fecha_programada else 'Sin fecha' }}
+                </div>
+                <div style="font-size: 1rem; font-weight: 900; opacity: 0.8;">
+                    <i class="fas fa-clock me-1"></i> {{ item.hora or '--:--' }}
+                </div>
+            </div>
+        </div>
+
+        <hr style="opacity: 0.08; margin: 15px 0;">
+
+        <div class="row g-3">
+            <div class="col-12">
+                <div class="mb-3">
+                    <label style="font-size: 0.65rem; font-weight: 800; color: var(--primary); text-transform: uppercase; display: block; margin-bottom: 5px;">Descripción</label>
+                    <div style="font-size: 0.9rem; line-height: 1.5; opacity: 0.85; white-space: pre-wrap; background: rgba(0,0,0,0.02); padding: 10px; border-radius: 10px;">{{ item.descripcion or 'Sin descripción disponible.' }}</div>
+                </div>
+                
+                {% if item.acompanamiento %}
+                <div class="mb-3">
+                    <label style="font-size: 0.65rem; font-weight: 800; color: var(--primary); text-transform: uppercase; display: block; margin-bottom: 5px;">Acompañamiento</label>
+                    <div style="font-size: 0.85rem; opacity: 0.85; background: rgba(99, 102, 241, 0.05); padding: 10px; border-radius: 10px; border-left: 3px solid var(--primary);">
+                        {{ item.acompanamiento }}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="row mt-2">
+                    <div class="col-6">
+                        <label style="font-size: 0.6rem; font-weight: 800; opacity: 0.5; text-transform: uppercase; display: block;">Lugar</label>
+                        <div style="font-size: 0.85rem; font-weight: 700;">
+                            <i class="fas fa-map-marker-alt me-1 text-danger"></i> {{ item.lugar or 'Por definir' }}
+                        </div>
+                    </div>
+                    <div class="col-6 text-end">
+                        <label style="font-size: 0.6rem; font-weight: 800; opacity: 0.5; text-transform: uppercase; display: block;">Estado</label>
+                        <span class="badge" style="background: {{ 'rgba(16, 185, 129, 0.1)' if item.estado == 'completada' else 'rgba(59, 130, 246, 0.1)' }}; color: {{ '#059669' if item.estado == 'completada' else '#2563eb' }}; font-size: 0.7rem;">
+                            {{ item.estado|upper }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

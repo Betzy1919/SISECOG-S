@@ -1,0 +1,2419 @@
+{% extends "base.html" if full_layout|default(True) else "base_empty.html" %}
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6">
+        <h1 class="m-0"
+          style="font-size:1.15rem;font-weight:900;color:#334155;display:flex;align-items:center;gap:8px;"><i
+            class="fas fa-fish" style="color:#334155;font-size:1.1rem;"></i>Agenda Semanal FONPESCA</h1>
+      </div>
+      <div class="col-sm-6 text-right">
+        <small class="text-muted font-weight-bold">
+          Semana: {{ semana_inicio.strftime('%d/%m') }} – {{ semana_fin.strftime('%d/%m/%Y') }}
+        </small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="content pb-4">
+  <div class="container-fluid">
+
+    <!-- NAVEGACIÓN GLOBAL DE AGENDAS -->
+    {% if es_vista_global and not es_director_fonpesca and not es_delegado and not current_user.es_director_fonpesca %}
+    <div class="ag-menu-strip">
+      {% if not current_user.es_usuario_estadal %}
+      <a href="{{ url_for('agenda.index') }}" class="ag-menu-btn" title="Tablero General"
+        hx-get="{{ url_for('agenda.index') }}" hx-target=".content-wrapper" hx-push-url="true">
+        <i class="fas fa-th-large"></i>
+        <span>Tablero General</span>
+      </a>
+      <a href="{{ url_for('agenda.ministerial') }}" class="ag-menu-btn" title="Agenda Ministerial"
+        hx-get="{{ url_for('agenda.ministerial') }}" hx-target=".content-wrapper" hx-push-url="true">
+        <i class="fas fa-crown" style="color:#2563eb;"></i>
+        <span>Agenda Ministerial</span>
+        <span class="ag-badge-menu-count">{{ agenda_counts.ministerial.total if agenda_counts and
+          agenda_counts.ministerial else 0 }}</span>
+      </a>
+      <a href="{{ url_for('agenda.personal') }}" class="ag-menu-btn" title="Agenda Personal Directora"
+        hx-get="{{ url_for('agenda.personal') }}" hx-target=".content-wrapper" hx-push-url="true">
+        <i class="fas fa-user-tie" style="color:#41cdd2;"></i>
+        <span>Agenda Personal</span>
+        <span class="ag-badge-menu-count">{{ agenda_counts.personal.total if agenda_counts and agenda_counts.personal
+          else 0 }}</span>
+      </a>
+      {% endif %}
+      <a href="{{ url_for('agenda.fonpesca') }}" class="ag-menu-btn active" title="Agenda Semanal FONPESCA"
+        hx-get="{{ url_for('agenda.fonpesca') }}" hx-target=".content-wrapper" hx-push-url="true">
+        <i class="fas fa-fish" style="color:#059669;"></i>
+        <span>Agenda FONPESCA</span>
+        <span class="ag-badge-menu-count">{{ agenda_counts.fonpesca.total if agenda_counts and agenda_counts.fonpesca
+          else 0 }}</span>
+      </a>
+      <a href="{{ url_for('agenda.regional') }}" class="ag-menu-btn" title="Agenda Regional 24 Estados"
+        hx-get="{{ url_for('agenda.regional') }}" hx-target=".content-wrapper" hx-push-url="true">
+        <i class="fas fa-map-marked-alt" style="color:#ea580c;"></i>
+        <span>Agenda Regional</span>
+        <span class="ag-badge-menu-count">{{ agenda_counts.regional.total if agenda_counts and agenda_counts.regional
+          else 0 }}</span>
+      </a>
+    </div>
+    {% endif %}
+
+    <!-- ══════════════ PANEL DE CONTROL UNIFICADO FONPESCA ══════════════ -->
+    <div class="card neumorphic mb-4" style="padding:18px 20px 22px 20px; width:100%; margin-bottom:30px !important;">
+      <!-- ─── PRIMERA LÍNEA: ÁREA/DEPTO, SEMANA Y MI DEPTO ─── -->
+      <div class="d-flex align-items-center flex-wrap"
+        style="gap:12px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #e2e8f0;">
+        {% if es_vista_global %}
+        <!-- ÁREA / DEPTO -->
+        <div class="d-flex align-items-center" style="gap:6px;">
+          <label
+            style="font-size:0.7rem;font-weight:900;color:#059669;margin:0;letter-spacing:0.5px;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;">
+            <i class="fas fa-sitemap" style="font-size:0.85rem;"></i> Área / Depto:
+          </label>
+          <select id="deptSelect" class="portal-inset-input font-weight-bold"
+            style="font-size:0.75rem;padding:6px 14px;border-radius:12px;min-width:260px;cursor:pointer;"
+            onchange="filtrarPorDepto(this.value)">
+            <option value="">— Todas las Áreas (Consolidado) —</option>
+            {% for d in todos_depts %}
+            <option value="{{ d.nombre }}" {% if dept_filtro==d.nombre %}selected{% endif %}>
+              {{ d.nombre }} {% if d.asignaciones + d.eventos > 0 %}({{ d.asignaciones + d.eventos }}){% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <!-- SELECTOR SEMANA -->
+
+          <label
+            style="font-size:0.7rem;font-weight:900;color:#64748b;margin:0;letter-spacing:0.5px;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;">
+            <i class="fas fa-calendar-alt"></i> Semana:
+          </label>
+          <input type="date" name="semana" value="{{ semana_inicio.isoformat() }}"
+            class="portal-inset-input font-weight-bold"
+            style="max-width:145px;font-size:0.75rem;padding:6px 12px;border-radius:10px;"
+            onchange="cambiarSemana(this.value)">
+          <a href="{{ url_for('agenda.fonpesca') }}{% if dept_filtro %}?dept={{ dept_filtro }}{% endif %}"
+            class="btn-sec" title="Semana Actual"
+            style="padding:6px 12px;font-size:0.7rem;border-radius:10px;font-weight:700;">
+            <i class="fas fa-sync-alt mr-1"></i>Semana Actual
+          </a>
+          <!-- BOTÓN MI DEPTO -->
+
+          {% if dept_usuario_actual %}
+          <a href="{{ url_for('agenda.fonpesca', dept=dept_usuario_actual, semana=semana_inicio.isoformat()) if dept_filtro != dept_usuario_actual else url_for('agenda.fonpesca', semana=semana_inicio.isoformat()) }}"
+            class="btn-sec"
+            style="padding:6px 14px;font-size:0.7rem;border-radius:10px;font-weight:800;{% if dept_filtro==dept_usuario_actual %}background:#059669;color:white;{% endif %}"
+            title="Ver la agenda de mi departamento">
+            <i class="fas fa-building mr-1"></i>{% if dept_filtro==dept_usuario_actual %}✓ Mi Depto{% else %}Mi Depto
+            ({{
+            dept_usuario_actual }}){% endif %}
+          </a>
+          {% endif %}
+
+          <!-- BOTÓN VER TODAS (si hay filtro activo) -->
+          {% if dept_filtro %}
+          <a href="{{ url_for('agenda.fonpesca', semana=semana_inicio.isoformat()) }}" class="btn-sec"
+            style="padding:6px 12px;font-size:0.68rem;border-radius:10px;color:#dc2626;font-weight:700;"
+            title="Ver todas las áreas">
+            <i class="fas fa-times mr-1"></i>Ver Todas
+          </a>
+          {% endif %}
+
+          {% else %}
+          <!-- USUARIO DIRECTOR O DELEGADO: TODO EN UNA ÚNICA LÍNEA HORIZONTAL -->
+          <div class="d-flex align-items-center" style="gap:16px; width:100%; flex-wrap:nowrap; overflow-x:auto;">
+
+            <!-- ICONO + TU DEPARTAMENTO (arriba) + NOMBRE (abajo) -->
+            <div class="d-flex align-items-center" style="gap:10px; flex-shrink:0;">
+              <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#047857,#059669);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem;box-shadow:0 3px 8px rgba(5,150,105,0.3);flex-shrink:0;">
+                <i class="fas fa-building"></i>
+              </div>
+              <div style="display:flex;flex-direction:column;line-height:1.25;">
+                <span style="font-size:0.6rem;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">
+                  {% if es_delegado %}Oficina Delegada{% else %}Tu Departamento{% endif %}
+                </span>
+                <span style="font-size:0.88rem;font-weight:900;color:#059669;white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis;" title="{{ user_dept }}">
+                  {{ user_dept }}
+                </span>
+              </div>
+            </div>
+
+            <!-- SEPARADOR VISUAL -->
+            <div style="width:1px;height:30px;background:#e2e8f0;flex-shrink:0;"></div>
+
+            <!-- LABEL SEMANA + INPUT FECHA + BOTÓN SEMANA ACTUAL (todos en línea) -->
+            <div class="d-flex align-items-center" style="gap:8px; flex-shrink:0;">
+              <label style="font-size:0.68rem;font-weight:800;color:#64748b;margin:0;text-transform:uppercase;letter-spacing:0.4px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+                <i class="fas fa-calendar-alt"></i> Semana:
+              </label>
+              <input type="date" name="semana" value="{{ semana_inicio.isoformat() }}"
+                class="portal-inset-input font-weight-bold"
+                style="width:142px;font-size:0.75rem;padding:5px 10px;border-radius:10px;"
+                onchange="cambiarSemana(this.value)">
+              <a href="{{ url_for('agenda.fonpesca') }}" class="btn-sec" title="Semana Actual"
+                style="padding:5px 11px;font-size:0.7rem;border-radius:10px;font-weight:800;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+                <i class="fas fa-sync-alt"></i> Semana Actual
+              </a>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+      <!-- ─── SEGUNDA LÍNEA: ASIGNAR DELEGADO, AGREGAR EVENTO, AGREGAR ABORDAJE, ASIGNACIÓN Y DESCARGAS ─── -->
+      <div class="d-flex align-items-center flex-wrap" style="gap:8px;">
+        {% if current_user.is_director or current_user.es_director_fonpesca or current_user.is_executive_director or
+        current_user.is_admin or current_user.is_superadmin %}
+        <button type="button" onclick="showDelegadoModal()" class="btn-sec"
+          style="font-size:0.72rem;padding:7px 15px;border-radius:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px;"
+          title="Asignar a un encargado para gestionar la agenda">
+          <i class="fas fa-user-shield text-warning"></i> Asignar Delegado
+        </button>
+        {% endif %}
+
+        <button type="button" onclick="showDeptEventoModal('evento')" class="btn-premium-save btn-action-evento"
+          style="padding:7px 16px;font-size:0.72rem;border-radius:12px;font-weight:800;background:linear-gradient(135deg,#059669,#10b981);color:white;display:inline-flex;align-items:center;gap:6px;">
+          <i class="fas fa-calendar-plus"></i> AGREGAR EVENTO
+        </button>
+
+        <button type="button" onclick="showDeptEventoModal('abordaje')" class="btn-premium-save btn-action-abordaje"
+          style="padding:7px 16px;font-size:0.72rem;border-radius:12px;font-weight:800;background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:white;display:inline-flex;align-items:center;gap:6px;">
+          <i class="fas fa-users"></i> AGREGAR ABORDAJE
+        </button>
+
+        <a href="{{ url_for('agenda.fonpesca_exportar_pdf', semana=semana_inicio.isoformat(), dept=dept_filtro or '') }}"
+          class="btn-action-reg btn-pdf notranslate" translate="no" title="Descargar PDF"
+          style="background:#ef4444;color:white;border-radius:10px;padding:6px 13px;font-size:0.7rem;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(239,68,68,0.25);">
+          <i class="fas fa-file-pdf"></i> PDF
+        </a>
+        <a href="{{ url_for('agenda.fonpesca_exportar_excel', semana=semana_inicio.isoformat(), dept=dept_filtro or '') }}"
+          class="btn-action-reg btn-excel notranslate" translate="no" title="Descargar Excel"
+          style="background:#10b981;color:white;border-radius:10px;padding:6px 13px;font-size:0.7rem;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(16,185,129,0.25);">
+          <i class="fas fa-file-excel"></i> EXCEL
+        </a>
+        <a href="{{ url_for('agenda.fonpesca_exportar_word', semana=semana_inicio.isoformat(), dept=dept_filtro or '') }}"
+          class="btn-action-reg notranslate" translate="no" title="Descargar Word"
+          style="background:linear-gradient(135deg,#2563eb,#3b82f6);color:white;border-radius:10px;padding:6px 13px;font-size:0.7rem;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(37,99,235,0.25);">
+          <i class="fas fa-file-word"></i> WORD
+        </a>
+
+
+        {% if delegacion_activa %}
+        <span class="ml-auto"
+          style="font-size:0.7rem;background:linear-gradient(135deg,#f59e0b,#d97706);color:white;padding:6px 14px;border-radius:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px;box-shadow:0 3px 8px rgba(245,158,11,0.25);"
+          title="Facultado por la Dirección para gestionar esta agenda">
+          <i class="fas fa-user-shield"></i> Delegado Autorizado por {{ delegacion_activa.director.nombre_corto }}
+        </span>
+        {% elif mi_delegado %}
+        <span class="ml-auto"
+          style="font-size:0.68rem;background:#e2e8f0;color:#334155;padding:5px 12px;border-radius:10px;font-weight:800;display:inline-flex;align-items:center;gap:6px;"
+          title="Delegado asignado para tu dirección">
+          <i class="fas fa-user-check text-success"></i> Delegado: {{ mi_delegado.delegado.nombre_corto }}
+          {% if current_user.is_director or current_user.es_director_fonpesca or current_user.is_executive_director or
+          current_user.es_director_ejecutivo or current_user.is_admin or current_user.is_superadmin %}
+          <button type="button" onclick="revocarDelegado({{ mi_delegado.id }})" title="Revocar delegado"
+            style="background:none;border:none;color:#ef4444;font-size:0.85rem;line-height:1;cursor:pointer;padding:0 2px;margin-left:2px;">
+            <i class="fas fa-times-circle"></i>
+          </button>
+          {% endif %}
+        </span>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- INDICADORES / KPIS (5 TARJETAS UNIFORMES SIN TRASLADOS) -->
+    <div class="fp-kpis-grid mb-4" style="margin-top:28px !important; margin-bottom:28px !important;">
+      <div class="card neumorphic text-center fp-kpi-card" style="border-bottom:3px solid #059669;">
+        <div class="fp-kpi-val" style="color:#059669;">{{ (asignaciones|length) + (eventos_dept|length) +
+          (abordajes|length) }}</div>
+        <small class="fp-kpi-label">Total Semana</small>
+      </div>
+      <div class="card neumorphic text-center fp-kpi-card" style="border-bottom:3px solid #2563eb;">
+        <div class="fp-kpi-val" style="color:#2563eb;">{{ asignaciones|length }}</div>
+        <small class="fp-kpi-label">Asignaciones</small>
+      </div>
+      <div class="card neumorphic text-center fp-kpi-card" style="border-bottom:3px solid #06b6d4;">
+        <div class="fp-kpi-val" style="color:#06b6d4;">{{ eventos_dept|length }}</div>
+        <small class="fp-kpi-label">Eventos Depto</small>
+      </div>
+      <div class="card neumorphic text-center fp-kpi-card" style="border-bottom:3px solid #8b5cf6;">
+        <div class="fp-kpi-val" style="color:#8b5cf6;">{{ abordajes|length }}</div>
+        <small class="fp-kpi-label">Abordajes</small>
+      </div>
+      <div class="card neumorphic text-center fp-kpi-card" style="border-bottom:3px solid #ef4444;">
+        <div class="fp-kpi-val" style="color:#ef4444;">{{ pendientes|length }}</div>
+        <small class="fp-kpi-label">Pendientes</small>
+      </div>
+    </div>
+
+    <!-- TABS PREMIUM CON INDICADORES (CON ESTILO Y CONTADORES DEL SISTEMA) -->
+    <div class="tabs-container-premium mb-4">
+      <div class="nav nav-pills-premium" role="tablist">
+        <button class="nav-link-premium active" onclick="switchFPTab(this,'semanal')" type="button">
+          <div class="tab-icon-wrapper"><i class="fas fa-calendar-week"></i></div>
+          <span>Agenda Semanal</span>
+          {% if dept_filtro %}
+          <span class="badge-tab-count" style="background:#059669;color:#fff;">{{ dept_filtro }}</span>
+          {% elif not es_vista_global and user_dept %}
+          <span class="badge-tab-count" style="background:#059669;color:#fff;">{{ user_dept }}</span>
+          {% endif %}
+        </button>
+        <button class="nav-link-premium" onclick="switchFPTab(this,'asignaciones')" type="button">
+          <div class="tab-icon-wrapper"><i class="fas fa-tasks"></i></div>
+          <span>Asignaciones</span>
+          <span class="badge-tab-count">{{ asignaciones|length }}</span>
+        </button>
+        <button class="nav-link-premium" onclick="switchFPTab(this,'eventos')" type="button">
+          <div class="tab-icon-wrapper"><i class="fas fa-calendar-check"></i></div>
+          <span>Eventos Depto</span>
+          <span class="badge-tab-count">{{ eventos_dept|length }}</span>
+        </button>
+        <button class="nav-link-premium" onclick="switchFPTab(this,'abordajes')" type="button">
+          <div class="tab-icon-wrapper"><i class="fas fa-users"></i></div>
+          <span>Abordajes</span>
+          <span class="badge-tab-count">{{ abordajes|length }}</span>
+        </button>
+        <button class="nav-link-premium" onclick="switchFPTab(this,'pendientes')" type="button">
+          <div class="tab-icon-wrapper"><i class="fas fa-clock"></i></div>
+          <span>Pendientes</span>
+          <span class="badge-tab-count">{{ pendientes|length }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══════════════ TAB 1: AGENDA SEMANAL (CUADRÍCULA 7 DÍAS) ═══════════════ -->
+    <div id="tab-semanal" class="fp-tab-pane">
+      <div class="card neumorphic" style="padding:16px;">
+        <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap" style="gap:10px;">
+          <div style="font-size:0.85rem;font-weight:900;color:#059669;text-transform:uppercase;">
+            <i class="fas fa-calendar-alt mr-2"></i>Cronograma Semanal de Entregas, Abordajes y Eventos
+          </div>
+          <div style="font-size:0.7rem;color:#64748b;">
+            <span class="mr-2"><i class="fas fa-circle mr-1" style="color:#2563eb;"></i>Asignación</span>
+            <span class="mr-2"><i class="fas fa-circle mr-1" style="color:#059669;"></i>Evento</span>
+            <span><i class="fas fa-circle mr-1" style="color:#8b5cf6;"></i>Abordaje</span>
+          </div>
+        </div>
+
+        <!-- CUADRÍCULA 7 COLUMNAS -->
+        <div class="fp-week-grid">
+          {% for col in dias_semana_fp %}
+          <div class="fp-day-col {% if col.es_hoy %}fp-day-today{% endif %}">
+            <div class="fp-day-header">
+              <div>
+                <span class="fp-day-name">{{ col.nombre }}</span>
+                <span class="fp-day-date">{{ col.fecha.strftime('%d/%m') }}</span>
+              </div>
+              <div class="d-flex align-items-center" style="gap:4px;">
+                <span class="fp-day-badge">{{ col.total }}</span>
+                <button type="button" class="fp-day-add-btn"
+                  onclick="showDeptEventoModal('evento', '{{ col.fecha.isoformat() }}')"
+                  title="Agregar evento este día">
+                  <i class="fas fa-plus"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="fp-day-body">
+              <!-- Eventos de departamento -->
+              {% for ev in col.eventos %}
+              <div class="fp-card-item fp-card-evento" title="Click para ver detalle completo"
+                data-item="{{ ev.to_dict()|tojson|forceescape }}" onclick="openFPDetailFromEl(this, 'evento')">
+                <div class="d-flex align-items-start justify-content-between">
+                  <span class="fp-item-tag fp-tag-{{ ev.tipo }}">{{ ev.tipo|upper }}</span>
+                  <button type="button" onclick="event.stopPropagation(); deleteDeptEvento('{{ ev.id }}')"
+                    class="fp-del-btn" title="Eliminar">&times;</button>
+                </div>
+                <div class="fp-item-title">{{ ev.titulo }}</div>
+                {% if ev.hora or ev.lugar %}
+                <div class="fp-item-sub">
+                  {% if ev.hora %}<i class="fas fa-clock mr-1"></i>{{ ev.hora }}{% endif %}
+                  {% if ev.lugar %}<i class="fas fa-map-marker-alt ml-1 mr-1"></i>{{ ev.lugar }}{% endif %}
+                </div>
+                {% endif %}
+              </div>
+              {% endfor %}
+
+              <!-- Asignaciones -->
+              {% for asig in col.asignaciones %}
+              <div class="fp-card-item fp-card-asig" title="Click para ver detalle completo"
+                data-item="{{ asig.to_dict()|tojson|forceescape }}" onclick="openFPDetailFromEl(this, 'asignacion')">
+                <div class="d-flex align-items-start justify-content-between">
+                  <span class="fp-item-tag fp-tag-asig">ASIGNACIÓN</span>
+                  <button type="button" onclick="event.stopPropagation(); deleteFPItem('{{ asig.id }}')"
+                    class="fp-del-btn" title="Eliminar">&times;</button>
+                </div>
+                <div class="fp-item-title">{{ asig.funcionario_nombre }}</div>
+                <div class="fp-item-desc">{{ asig.descripcion or asig.cargo or 'Sin descripción' }}</div>
+                {% if asig.estado or asig.municipio %}
+                <div class="fp-item-sub"><i class="fas fa-map-marker-alt mr-1"></i>{{ asig.estado }}{% if asig.municipio
+                  %} - {{ asig.municipio }}{% endif %}</div>
+                {% endif %}
+              </div>
+              {% endfor %}
+
+              <!-- Abordajes -->
+              {% for ab in col.abordajes %}
+              <div class="fp-card-item fp-card-abordaje" title="Click para ver detalle completo"
+                data-item="{{ ab.to_dict()|tojson|forceescape }}" onclick="openFPDetailFromEl(this, 'abordaje')">
+                <div class="d-flex align-items-start justify-content-between">
+                  <span class="fp-item-tag fp-tag-abordaje">ABORDAJE</span>
+                  <button type="button" onclick="event.stopPropagation(); deleteFPItem('{{ ab.id }}')"
+                    class="fp-del-btn" title="Eliminar">&times;</button>
+                </div>
+                <div class="fp-item-title">{{ ab.funcionario_nombre }}</div>
+                <div class="fp-item-desc">{{ ab.abordaje_detalle or 'Abordaje institucional' }}</div>
+                {% if ab.estado %}<div class="fp-item-sub"><i class="fas fa-map-marker-alt mr-1"></i>{{ ab.estado }}
+                </div>{% endif %}
+              </div>
+              {% endfor %}
+
+              {% if col.total == 0 %}
+              <div class="fp-day-empty">
+                <i class="fas fa-calendar-day" style="opacity:0.3;font-size:1.2rem;margin-bottom:4px;"></i>
+                <span>Sin actividades</span>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ TAB 2: ASIGNACIONES ═══════════════ -->
+    <div id="tab-asignaciones" class="fp-tab-pane" style="display:none;">
+      <div class="card neumorphic">
+        <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center p-3">
+          <h5 style="margin:0;font-weight:900;color:#2563eb;font-size:0.9rem;text-transform:uppercase;"><i
+              class="fas fa-tasks mr-2"></i>Asignaciones de Funcionarios</h5>
+          <button onclick="showFPModal('asignacion')" class="btn-premium-save"
+            style="padding:5px 14px;font-size:0.7rem;background:linear-gradient(135deg,#2563eb,#3b82f6);"><i
+              class="fas fa-plus mr-1"></i>Nueva Asignación</button>
+        </div>
+        <div class="card-body p-0">
+          {% if asignaciones %}
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:0.76rem;">
+              <thead style="background:#f8fafc;">
+                <tr>
+                  {% if es_vista_global %}<th>Departamento</th>{% endif %}
+                  <th>Funcionario</th>
+                  <th>Cargo</th>
+                  <th>Estado / Municipio</th>
+                  <th>Actividad</th>
+                  <th>Fecha</th>
+                  <th>Hora</th>
+                  <th>Estatus</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in asignaciones %}
+                <tr style="cursor:pointer;" title="Click para ver detalle completo"
+                  data-item="{{ item.to_dict()|tojson|forceescape }}" onclick="openFPDetailFromEl(this, 'asignacion')">
+                  {% if es_vista_global %}<td><span class="badge badge-secondary" style="font-size:0.62rem;">{{
+                      item.departamento or 'General' }}</span></td>{% endif %}
+                  <td><strong>{{ item.funcionario_nombre }}</strong></td>
+                  <td>{{ item.cargo or '—' }}</td>
+                  <td>{{ item.estado or '' }}{% if item.municipio %} / {{ item.municipio }}{% endif %}</td>
+                  <td>{{ item.descripcion or '—' }}</td>
+                  <td>{{ item.fecha_actividad.strftime('%d/%m/%Y') if item.fecha_actividad else '—' }}</td>
+                  <td>{{ item.hora or '—' }}</td>
+                  <td><span class="fp-badge fp-badge-{{ item.estatus }}">{{ item.estatus|capitalize }}</span></td>
+                  <td>
+                    <button onclick="event.stopPropagation(); deleteFPItem('{{ item.id }}')" class="btn btn-xs"
+                      style="color:#ef4444;background:none;border:none;cursor:pointer;" title="Eliminar"><i
+                        class="fas fa-trash"></i></button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="fp-empty"><i class="fas fa-tasks"></i><br>Sin asignaciones para esta semana</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ TAB 3: EVENTOS DEL DEPARTAMENTO ═══════════════ -->
+    <div id="tab-eventos" class="fp-tab-pane" style="display:none;">
+      <div class="card neumorphic">
+        <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center p-3">
+          <h5 style="margin:0;font-weight:900;color:#059669;font-size:0.9rem;text-transform:uppercase;">
+            <i class="fas fa-calendar-check mr-2"></i>Eventos y Abordajes Manuales del Departamento
+          </h5>
+          <div class="d-flex" style="gap:6px;">
+            <button onclick="showDeptEventoModal('evento')" class="btn-premium-save"
+              style="padding:5px 14px;font-size:0.7rem;background:linear-gradient(135deg,#059669,#10b981);"><i
+                class="fas fa-plus mr-1"></i>Evento</button>
+            <button onclick="showDeptEventoModal('abordaje')" class="btn-premium-save"
+              style="padding:5px 14px;font-size:0.7rem;background:linear-gradient(135deg,#8b5cf6,#7c3aed);"><i
+                class="fas fa-users mr-1"></i>Abordaje</button>
+          </div>
+        </div>
+        <div class="card-body p-0">
+          {% if eventos_dept %}
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:0.76rem;">
+              <thead style="background:#f0fdf4;">
+                <tr>
+                  {% if es_vista_global %}<th>Departamento</th>{% endif %}
+                  <th>Tipo</th>
+                  <th>Título</th>
+                  <th>Fecha</th>
+                  <th>Hora</th>
+                  <th>Lugar</th>
+                  <th>Descripción</th>
+                  <th>Estatus</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ev in eventos_dept %}
+                <tr style="cursor:pointer;" title="Click para ver detalle completo"
+                  data-item="{{ ev.to_dict()|tojson|forceescape }}" onclick="openFPDetailFromEl(this, 'evento')">
+                  {% if es_vista_global %}<td><span class="badge badge-light" style="font-size:0.62rem;">{{
+                      ev.departamento }}</span></td>{% endif %}
+                  <td>
+                    <span class="fp-item-tag fp-tag-{{ ev.tipo }}">{{ ev.tipo|upper }}</span>
+                  </td>
+                  <td><strong>{{ ev.titulo }}</strong></td>
+                  <td>{{ ev.fecha.strftime('%d/%m/%Y') if ev.fecha else '—' }}</td>
+                  <td>{{ ev.hora or '—' }}</td>
+                  <td>{{ ev.lugar or '—' }}</td>
+                  <td>{{ ev.descripcion or '—' }}</td>
+                  <td><span class="fp-badge fp-badge-{{ ev.estatus }}">{{ ev.estatus|capitalize }}</span></td>
+                  <td>
+                    <button onclick="event.stopPropagation(); deleteDeptEvento('{{ ev.id }}')" class="btn btn-xs"
+                      style="color:#ef4444;background:none;border:none;cursor:pointer;" title="Eliminar"><i
+                        class="fas fa-trash"></i></button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="fp-empty"><i class="fas fa-calendar-check"></i><br>Sin eventos manuales para esta semana</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ TAB 4: ABORDAJES ═══════════════ -->
+    <div id="tab-abordajes" class="fp-tab-pane" style="display:none;">
+      <div class="card neumorphic">
+        <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center p-3">
+          <h5 style="margin:0;font-weight:900;color:#8b5cf6;font-size:0.9rem;text-transform:uppercase;"><i
+              class="fas fa-users mr-2"></i>Abordajes</h5>
+          <button onclick="showFPModal('abordaje')" class="btn-premium-save"
+            style="padding:5px 14px;font-size:0.7rem;background:linear-gradient(135deg,#8b5cf6,#7c3aed);"><i
+              class="fas fa-plus mr-1"></i>Registrar Abordaje</button>
+        </div>
+        <div class="card-body p-0">
+          {% if abordajes %}
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:0.76rem;">
+              <thead style="background:#f5f3ff;">
+                <tr>
+                  {% if es_vista_global %}<th>Departamento</th>{% endif %}
+                  <th>Funcionario</th>
+                  <th>Estado / Municipio</th>
+                  <th>Detalle del Abordaje</th>
+                  <th>Fecha</th>
+                  <th>Estatus</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in abordajes %}
+                <tr style="cursor:pointer;" title="Click para ver detalle completo"
+                  data-item="{{ item.to_dict()|tojson|forceescape }}" onclick="openFPDetailFromEl(this, 'abordaje')">
+                  {% if es_vista_global %}<td><span class="badge badge-light" style="font-size:0.62rem;">{{
+                      item.departamento or 'General' }}</span></td>{% endif %}
+                  <td><strong>{{ item.funcionario_nombre }}</strong></td>
+                  <td>{{ item.estado or '' }}{% if item.municipio %} / {{ item.municipio }}{% endif %}</td>
+                  <td>{{ item.abordaje_detalle or '—' }}</td>
+                  <td>{{ item.fecha_actividad.strftime('%d/%m/%Y') if item.fecha_actividad else '—' }}</td>
+                  <td><span class="fp-badge fp-badge-{{ item.estatus }}">{{ item.estatus|capitalize }}</span></td>
+                  <td><button onclick="event.stopPropagation(); deleteFPItem('{{ item.id }}')" class="btn btn-xs"
+                      style="color:#ef4444;background:none;border:none;cursor:pointer;"><i
+                        class="fas fa-trash"></i></button></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="fp-empty"><i class="fas fa-users"></i><br>Sin abordajes registrados</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ TAB 5: PENDIENTES ═══════════════ -->
+    <div id="tab-pendientes" class="fp-tab-pane" style="display:none;">
+      <div class="row">
+        <div class="col-md-7 mb-3">
+          <div class="card neumorphic">
+            <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center p-3">
+              <h5 style="margin:0;font-weight:900;color:#ef4444;font-size:0.9rem;text-transform:uppercase;"><i
+                  class="fas fa-clock mr-2"></i>Pendientes por Entregar / Realizar</h5>
+              <button onclick="showPendienteModal()" class="btn-premium-save"
+                style="padding:5px 14px;font-size:0.7rem;background:linear-gradient(135deg,#ef4444,#dc2626);"><i
+                  class="fas fa-plus mr-1"></i>Agregar</button>
+            </div>
+            <div class="card-body p-3">
+              {% if pendientes %}
+              {% for p in pendientes %}
+              <div class="pend-card pend-{{ p.prioridad }}">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div style="font-size:0.8rem;font-weight:800;color:#1e293b;">{{ p.titulo }}</div>
+                    {% if p.descripcion %}<div style="font-size:0.7rem;color:#64748b;margin-top:2px;">{{ p.descripcion
+                      }}</div>{% endif %}
+                    {% if p.responsable %}<div style="font-size:0.65rem;color:#94a3b8;margin-top:2px;"><i
+                        class="fas fa-user mr-1"></i>{{ p.responsable }}</div>{% endif %}
+                  </div>
+                  <div class="text-right ml-2" style="flex-shrink:0;">
+                    {% if p.fecha_limite %}
+                    <div
+                      style="font-size:0.65rem;font-weight:800;color:{% if p.fecha_limite < today %}#ef4444{% else %}#64748b{% endif %};">
+                      {{ p.fecha_limite.strftime('%d/%m/%Y') }}
+                    </div>
+                    {% endif %}
+                    <span class="pend-prio pend-prio-{{ p.prioridad }}">{{ p.prioridad|upper }}</span>
+                  </div>
+                </div>
+                <div class="d-flex mt-2" style="gap:6px;">
+                  <button onclick="completarPendiente('{{ p.id }}')" class="btn btn-xs"
+                    style="background:#10b981;color:white;border:none;border-radius:7px;padding:3px 10px;font-size:0.6rem;font-weight:800;cursor:pointer;">
+                    <i class="fas fa-check mr-1"></i>Completar
+                  </button>
+                  <button onclick="deletePendiente('{{ p.id }}')" class="btn btn-xs"
+                    style="background:none;color:#ef4444;border:1px solid #fecaca;border-radius:7px;padding:3px 10px;font-size:0.6rem;font-weight:800;cursor:pointer;">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </div>
+              </div>
+              {% endfor %}
+              {% else %}
+              <div class="fp-empty" style="color:#10b981;"><i class="fas fa-check-circle"></i><br>¡Todo al día! Sin
+                pendientes.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        <div class="col-md-5 mb-3">
+          <div class="card neumorphic">
+            <div class="card-header border-0 bg-transparent p-3">
+              <h5 style="margin:0;font-weight:900;color:#10b981;font-size:0.85rem;text-transform:uppercase;"><i
+                  class="fas fa-check-double mr-2"></i>Completados Recientes</h5>
+            </div>
+            <div class="card-body p-3">
+              {% if pendientes_completados %}
+              {% for p in pendientes_completados %}
+              <div style="padding:7px 0;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-check-circle text-success" style="font-size:0.9rem;flex-shrink:0;"></i>
+                <span style="font-size:0.75rem;font-weight:600;color:#94a3b8;text-decoration:line-through;">{{ p.titulo
+                  }}</span>
+              </div>
+              {% endfor %}
+              {% else %}
+              <div style="text-align:center;padding:20px;color:#94a3b8;font-size:0.75rem;">Sin registros aún</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════ MODAL FONPESCA ITEM (ASIGNACIÓN / ABORDAJE) ═══════════════ -->
+<div id="fpModal" class="modal-manual" style="display:none;">
+  <div class="modal-manual-content"
+    style="width:740px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:#e9ecef;box-shadow:0 30px 60px rgba(0,0,0,0.35);border:none;">
+    <!-- HEADER -->
+    <div id="fpModalHeader"
+      style="background:linear-gradient(135deg,#10b981,#059669);padding:13px 22px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <i id="fpModalIcon" class="fas fa-tasks" style="color:white;font-size:1.1rem;"></i>
+        <span id="fpModalTitle"
+          style="color:white;font-weight:800;font-size:0.95rem;text-transform:uppercase;letter-spacing:0.5px;">Nueva
+          Asignación</span>
+      </div>
+      <button type="button" onclick="closeFPModal()"
+        style="background:rgba(255,255,255,0.25);border:none;width:30px;height:30px;border-radius:50%;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <!-- BODY -->
+    <div class="modal-body p-3" style="background:#f0f2f5;flex:1;overflow-y:auto;">
+      <input type="hidden" id="fp_tipo" value="asignacion">
+      <input type="hidden" id="fp_semana" value="{{ semana_inicio.isoformat() }}">
+      <div class="card border-0 p-3"
+        style="border-radius:20px;background:#ffffff;margin-bottom:0;box-shadow:0 15px 40px rgba(0,0,0,0.08);">
+        <!-- Fila 1: Departamento y Responsable -->
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-group mb-2">
+              {% if es_vista_global %}
+              <label class="label-sm font-weight-bold">DIRECCIÓN / DEPARTAMENTO *</label>
+              <select id="fp_departamento" class="portal-inset-input font-weight-bold"
+                style="padding:7px 10px;font-size:0.75rem;">
+                <option value="">— General / Todos —</option>
+                {% for d in departamentos_fonpesca %}
+                <option value="{{ d }}" {% if dept_filtro==d %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              <input type="hidden" id="fp_departamento" value="{{ user_dept or '' }}">
+              <label class="label-sm font-weight-bold">DIRECCIÓN / DEPARTAMENTO</label>
+              <input type="text" class="portal-inset-input font-weight-bold" value="{{ user_dept or '' }}" disabled
+                style="padding:7px 10px;font-size:0.75rem;background:#e2e8f0;">
+              {% endif %}
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">RESPONSABLE *</label>
+              <input type="text" id="fp_responsable" class="portal-inset-input font-weight-bold"
+                placeholder="Nombre del responsable directo" style="padding:7px 10px;font-size:0.75rem;" required>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila 2: Funcionario y Cargo -->
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">FUNCIONARIO / NOMBRE COMPLETO *</label>
+              <input type="text" id="fp_funcionario" class="portal-inset-input font-weight-bold"
+                placeholder="Nombre del funcionario" style="padding:7px 10px;font-size:0.75rem;" required>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">CARGO</label>
+              <input type="text" id="fp_cargo" class="portal-inset-input" placeholder="Cargo del funcionario"
+                style="padding:7px 10px;font-size:0.75rem;">
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila 3: Fecha, Hora y Estatus -->
+        <div class="row">
+          <div class="col-md-4">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">FECHA *</label>
+              <input type="date" id="fp_fecha" class="portal-inset-input font-weight-bold"
+                style="padding:7px 10px;font-size:0.75rem;">
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">HORA</label>
+              <input type="time" id="fp_hora" class="portal-inset-input" style="padding:7px 10px;font-size:0.75rem;">
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">ESTATUS</label>
+              <select id="fp_estatus" class="portal-inset-input font-weight-bold"
+                style="padding:7px 10px;font-size:0.75rem;">
+                <option value="pendiente">Pendiente</option>
+                <option value="completado">Completado</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila 4: Estado y Municipio -->
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">ESTADO</label>
+              <select id="fp_estado" class="portal-inset-input" style="padding:7px 10px;font-size:0.75rem;">
+                <option value="">— Seleccionar —</option>
+                {% for e in estados_ve %}<option value="{{ e }}">{{ e }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">MUNICIPIO</label>
+              <input type="text" id="fp_municipio" class="portal-inset-input" placeholder="Municipio"
+                style="padding:7px 10px;font-size:0.75rem;">
+            </div>
+          </div>
+        </div>
+
+        <!-- Campos dinámicos por tipo -->
+        <div id="fp_f_asignacion">
+          <div class="form-group mb-2">
+            <label class="label-sm font-weight-bold">DESCRIPCIÓN DE LA ACTIVIDAD *</label>
+            <textarea id="fp_descripcion" class="portal-inset-input" rows="2" placeholder="Detalle de la asignación..."
+              style="padding:7px 10px;font-size:0.75rem;"></textarea>
+          </div>
+        </div>
+        <div id="fp_f_abordaje" style="display:none;">
+          <div class="form-group mb-2">
+            <label class="label-sm font-weight-bold">DETALLE DEL ABORDAJE *</label>
+            <textarea id="fp_abordaje_det" class="portal-inset-input" rows="2" placeholder="Descripción del abordaje..."
+              style="padding:7px 10px;font-size:0.75rem;"></textarea>
+          </div>
+        </div>
+
+        <!-- Observaciones -->
+        <div class="form-group mb-0">
+          <label class="label-sm font-weight-bold">OBSERVACIONES</label>
+          <textarea id="fp_obs" class="portal-inset-input" rows="2" placeholder="Notas adicionales..."
+            style="padding:7px 10px;font-size:0.75rem;"></textarea>
+        </div>
+      </div>
+    </div>
+    <!-- FOOTER -->
+    <div
+      style="background:#ffffff;padding:12px 22px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-shrink:0;">
+      <button type="button" onclick="closeFPModal()" class="btn btn-sm btn-light font-weight-bold"
+        style="border-radius:10px;padding:7px 18px;">CANCELAR</button>
+      <button type="button" onclick="saveFPItem()" class="btn-action-reg"
+        style="background:linear-gradient(135deg,#059669,#10b981);color:white;border-radius:10px;font-weight:800;padding:8px 24px;border:none;cursor:pointer;">
+        <i class="fas fa-save mr-1"></i> GUARDAR ASIGNACIÓN
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL EVENTO DEPARTAMENTAL (EVENTO / ABORDAJE) ═══════════════ -->
+<div id="deptEventoModal" class="modal-manual" style="display:none;">
+  <div class="modal-manual-content"
+    style="width:720px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:#e9ecef;box-shadow:0 30px 60px rgba(0,0,0,0.35);border:none;">
+    <!-- HEADER -->
+    <div id="deptEvModalHeader"
+      style="background:linear-gradient(135deg,#059669,#10b981);padding:13px 22px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <i id="deptEvModalIcon" class="fas fa-calendar-check" style="color:white;font-size:1.1rem;"></i>
+        <span id="deptEvModalTitle"
+          style="color:white;font-weight:800;font-size:0.95rem;text-transform:uppercase;letter-spacing:0.5px;">Nuevo
+          Evento de Departamento</span>
+      </div>
+      <button type="button" onclick="closeDeptEventoModal()"
+        style="background:rgba(255,255,255,0.25);border:none;width:30px;height:30px;border-radius:50%;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <!-- BODY -->
+    <div class="modal-body p-2" style="background:#f0f2f5;flex:1;overflow-y:auto;">
+      <div class="card border-0 p-3"
+        style="border-radius:20px;background:#ffffff;margin-bottom:0;box-shadow:0 15px 40px rgba(0,0,0,0.08);">
+        <!-- GRID 2 columnas compacto: simétrico y perfectamente alineado -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;width:100%;">
+
+          <!-- TIPO -->
+          <div class="form-group mb-0" style="display:flex;flex-direction:column;">
+            <label class="label-sm font-weight-bold" style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">TIPO
+              *</label>
+            <select id="deptEvTipo" class="portal-inset-input font-weight-bold"
+              onchange="onDeptEvTipoChange(this.value)"
+              style="width:100% !important;padding:7px 10px;font-size:0.78rem;">
+              <option value="evento">Evento</option>
+              <option value="abordaje">Abordaje</option>
+            </select>
+          </div>
+
+          <!-- DEPARTAMENTO -->
+          <div class="form-group mb-0" style="display:flex;flex-direction:column;">
+            {% if es_vista_global %}
+            <label class="label-sm font-weight-bold"
+              style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">DEPARTAMENTO *</label>
+            <select id="deptEvDept" class="portal-inset-input font-weight-bold"
+              style="width:100% !important;padding:7px 10px;font-size:0.78rem;">
+              {% for d in departamentos_fonpesca %}
+              <option value="{{ d }}" {% if dept_filtro==d %}selected{% endif %}>{{ d }}</option>
+              {% endfor %}
+            </select>
+            {% else %}
+            <input type="hidden" id="deptEvDept"
+              value="{{ user_dept or current_user.departamento_usuario or current_user.departamento_fonpesca or '' }}">
+            <label class="label-sm font-weight-bold"
+              style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">DEPARTAMENTO</label>
+            <input type="text" class="portal-inset-input font-weight-bold"
+              value="{{ user_dept or current_user.departamento_usuario or current_user.departamento_fonpesca or '' }}"
+              disabled style="width:100% !important;padding:7px 10px;font-size:0.78rem;background:#e2e8f0;">
+            {% endif %}
+          </div>
+
+          <!-- RESPONSABLE -->
+          <div class="form-group mb-0" style="display:flex;flex-direction:column;">
+            <label class="label-sm font-weight-bold"
+              style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">RESPONSABLE *</label>
+            <input type="text" id="deptEvResponsable" class="portal-inset-input font-weight-bold"
+              placeholder="Nombre del responsable" style="width:100% !important;padding:7px 10px;font-size:0.78rem;"
+              required>
+          </div>
+
+          <!-- LUGAR / SEDE -->
+          <div class="form-group mb-0" style="display:flex;flex-direction:column;">
+            <label class="label-sm font-weight-bold" style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">LUGAR /
+              SEDE</label>
+            <input type="text" id="deptEvLugar" class="portal-inset-input" placeholder="Lugar o sede del evento"
+              style="width:100% !important;padding:7px 10px;font-size:0.78rem;">
+          </div>
+
+          <!-- TÍTULO (span 2 columnas) -->
+          <div class="form-group mb-0" style="grid-column:1/-1;display:flex;flex-direction:column;">
+            <label class="label-sm font-weight-bold" style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">TÍTULO /
+              ACTIVIDAD *</label>
+            <input type="text" id="deptEvTitulo" class="portal-inset-input font-weight-bold"
+              placeholder="Nombre de la actividad o evento"
+              style="width:100% !important;padding:7px 10px;font-size:0.78rem;" required>
+          </div>
+
+          <!-- FECHA -->
+          <div class="form-group mb-0" style="display:flex;flex-direction:column;">
+            <label class="label-sm font-weight-bold" style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">FECHA
+              *</label>
+            <input type="date" id="deptEvFecha" class="portal-inset-input font-weight-bold"
+              value="{{ today.isoformat() }}" style="width:100% !important;padding:7px 10px;font-size:0.78rem;">
+          </div>
+
+          <!-- HORA -->
+          <div class="form-group mb-0" style="display:flex;flex-direction:column;">
+            <label class="label-sm font-weight-bold"
+              style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">HORA</label>
+            <input type="time" id="deptEvHora" class="portal-inset-input"
+              style="width:100% !important;padding:7px 10px;font-size:0.78rem;">
+          </div>
+
+          <!-- DESCRIPCIÓN (span 2 columnas) -->
+          <div class="form-group mb-0" style="grid-column:1/-1;display:flex;flex-direction:column;">
+            <label class="label-sm font-weight-bold"
+              style="font-size:0.68rem;color:#64748b;margin-bottom:4px;">DESCRIPCIÓN / DETALLE</label>
+            <textarea id="deptEvDesc" class="portal-inset-input" rows="2" placeholder="Detalles de la actividad..."
+              style="width:100% !important;padding:7px 10px;font-size:0.78rem;resize:none;"></textarea>
+          </div>
+
+        </div>
+      </div>
+    </div>
+    <!-- FOOTER -->
+    <div
+      style="background:#ffffff;padding:12px 22px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-shrink:0;">
+      <button type="button" onclick="closeDeptEventoModal()" class="btn btn-sm btn-light font-weight-bold"
+        style="border-radius:10px;padding:7px 18px;">CANCELAR</button>
+      <button type="button" onclick="saveDeptEvento()" class="btn-action-reg"
+        style="background:linear-gradient(135deg,#059669,#10b981);color:white;border-radius:10px;font-weight:800;padding:8px 24px;border:none;cursor:pointer;">
+        <i class="fas fa-save mr-1"></i> GUARDAR ACTIVIDAD
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL ASIGNAR DELEGADO ═══════════════ -->
+<div id="delegadoModal" class="modal-manual" style="display:none;">
+  <div class="modal-manual-content"
+    style="width:600px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:#e9ecef;box-shadow:0 30px 60px rgba(0,0,0,0.35);border:none;">
+    <!-- HEADER -->
+    <div
+      style="background:linear-gradient(135deg,#f59e0b,#d97706);padding:13px 22px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <i class="fas fa-user-shield text-white" style="font-size:1.1rem;"></i>
+        <span
+          style="color:white;font-weight:800;font-size:0.95rem;text-transform:uppercase;letter-spacing:0.5px;">Asignar
+          Delegado de Agenda</span>
+      </div>
+      <button type="button" onclick="closeDelegadoModal()"
+        style="background:rgba(255,255,255,0.25);border:none;width:30px;height:30px;border-radius:50%;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <!-- BODY -->
+    <div class="modal-body p-3" style="background:#f0f2f5;flex:1;overflow-y:auto;">
+      <div class="card border-0 p-3"
+        style="border-radius:20px;background:white;margin-bottom:0;box-shadow:0 15px 40px rgba(0,0,0,0.08);">
+        <p style="font-size:0.75rem;color:#64748b;margin-bottom:12px;line-height:1.4;">
+          Selecciona al funcionario de tu oficina/área que quedará facultado para cargar y actualizar la agenda semanal:
+        </p>
+        {% if es_vista_global %}
+        <div class="form-group mb-2">
+          <label class="label-sm font-weight-bold">DEPARTAMENTO *</label>
+          <select id="delegadoDept" class="portal-inset-input font-weight-bold"
+            onchange="onDelegadoDeptChange(this.value)" style="padding:7px 10px;font-size:0.75rem;">
+            {% for d in departamentos_fonpesca %}
+            <option value="{{ d }}" {% if dept_filtro==d %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% else %}
+        <input type="hidden" id="delegadoDept" value="{{ user_dept or '' }}">
+        <div class="form-group mb-2">
+          <label class="label-sm font-weight-bold">DEPARTAMENTO</label>
+          <input type="text" class="portal-inset-input font-weight-bold" value="{{ user_dept or '' }}" disabled
+            style="padding:7px 10px;font-size:0.75rem;background:#e2e8f0;">
+        </div>
+        {% endif %}
+        <div class="form-group mb-0">
+          <label class="label-sm font-weight-bold">FUNCIONARIO DELEGADO *</label>
+          <select id="delegadoUserId" class="portal-inset-input font-weight-bold"
+            style="padding:7px 10px;font-size:0.75rem;">
+            <option value="">— Seleccionar funcionario de la oficina/área —</option>
+            {% for u in usuarios_disponibles %}
+            <option value="{{ u.id }}">{{ u.nombre_corto }} ({{ u.cargo or u.rol or 'Funcionario' }})</option>
+            {% endfor %}
+          </select>
+          <small class="text-muted d-block mt-1" style="font-size:0.7rem;">
+            <i class="fas fa-info-circle mr-1"></i>Solo se listan funcionarios pertenecientes a esta oficina /
+            departamento.
+          </small>
+        </div>
+      </div>
+    </div>
+    <!-- FOOTER -->
+    <div
+      style="background:#ffffff;padding:12px 22px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-shrink:0;">
+      <button type="button" onclick="closeDelegadoModal()" class="btn btn-sm btn-light font-weight-bold"
+        style="border-radius:10px;padding:7px 18px;">CANCELAR</button>
+      <button type="button" onclick="saveDelegado()" class="btn-action-reg"
+        style="background:linear-gradient(135deg,#f59e0b,#d97706);color:white;border-radius:10px;font-weight:800;padding:8px 22px;border:none;cursor:pointer;">
+        <i class="fas fa-user-check mr-1"></i> ASIGNAR COMO ENCARGADO
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL PENDIENTE ═══════════════ -->
+<div id="pendienteModal" class="modal-manual" style="display:none;">
+  <div class="modal-manual-content"
+    style="width:460px;max-width:96vw;max-height:85vh;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:#e9ecef;box-shadow:0 30px 60px rgba(0,0,0,0.35);">
+    <div
+      style="background:linear-gradient(135deg,#ef4444,#dc2626);padding:13px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <i class="fas fa-clock text-white" style="font-size:1.1rem;"></i>
+        <span style="color:white;font-weight:800;font-size:0.95rem;text-transform:uppercase;letter-spacing:0.5px;">Nuevo
+          Pendiente Institucional</span>
+      </div>
+      <button type="button" onclick="closePendienteModal()"
+        style="background:rgba(255,255,255,0.25);border:none;width:28px;height:28px;border-radius:50%;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+        <i class="fas fa-times" style="font-size:0.85rem;"></i>
+      </button>
+    </div>
+    <div class="modal-body p-3" style="background:#f0f2f5;flex:1;overflow-y:auto;">
+      <div class="card border-0 p-3" style="border-radius:16px;background:white;margin-bottom:0;">
+        <div class="form-group mb-2">
+          <label class="label-sm font-weight-bold">TÍTULO DEL PENDIENTE *</label>
+          <input type="text" id="pendTitulo" class="portal-inset-input font-weight-bold"
+            placeholder="Asunto o tarea pendiente" style="padding:6px 10px;font-size:0.75rem;" required>
+        </div>
+        <div class="row">
+          <div class="col-6">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">PRIORIDAD *</label>
+              <select id="pendPrioridad" class="portal-inset-input font-weight-bold"
+                style="padding:6px 10px;font-size:0.75rem;">
+                <option value="baja">Baja</option>
+                <option value="media" selected>Media</option>
+                <option value="alta">Alta</option>
+              </select>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="form-group mb-2">
+              <label class="label-sm font-weight-bold">FECHA LÍMITE</label>
+              <input type="date" id="pendFechaLim" class="portal-inset-input font-weight-bold"
+                style="padding:6px 10px;font-size:0.75rem;">
+            </div>
+          </div>
+        </div>
+        <div class="form-group mb-2">
+          <label class="label-sm font-weight-bold">RESPONSABLE</label>
+          <input type="text" id="pendResponsable" class="portal-inset-input"
+            placeholder="Funcionario o departamento responsable" style="padding:6px 10px;font-size:0.75rem;">
+        </div>
+        <div class="form-group mb-0">
+          <label class="label-sm font-weight-bold">DESCRIPCIÓN</label>
+          <textarea id="pendDesc" class="portal-inset-input" rows="2" placeholder="Detalle adicional..."
+            style="padding:6px 10px;font-size:0.75rem;"></textarea>
+        </div>
+      </div>
+    </div>
+    <div
+      style="background:#ffffff;padding:12px 20px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-shrink:0;">
+      <button type="button" onclick="closePendienteModal()" class="btn btn-sm btn-light font-weight-bold"
+        style="border-radius:10px;padding:6px 16px;">CANCELAR</button>
+      <button type="button" onclick="savePendiente()" class="btn-action-reg"
+        style="background:linear-gradient(135deg,#ef4444,#dc2626);color:white;border-radius:10px;font-weight:800;padding:7px 20px;border:none;cursor:pointer;">
+        <i class="fas fa-save mr-1"></i> GUARDAR PENDIENTE
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ MODAL DETALLE DE ACTIVIDAD FONPESCA ══════════════ -->
+<div id="fpDetailModal" class="modal-manual" style="display:none;">
+  <div class="modal-manual-content"
+    style="width:650px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:#e9ecef;box-shadow:0 30px 60px rgba(0,0,0,0.35);border:none;">
+
+    <!-- HEADER DINÁMICO -->
+    <div id="fpDetailHeader"
+      style="background:linear-gradient(135deg,#059669,#10b981);padding:14px 22px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <i id="fpDetailIcon" class="fas fa-info-circle" style="color:white;font-size:1.15rem;"></i>
+        <div>
+          <span id="fpDetailBadge" class="badge badge-light"
+            style="font-size:0.6rem;font-weight:900;text-transform:uppercase;letter-spacing:0.5px;margin-right:6px;">EVENTO</span>
+          <span id="fpDetailModalTitle"
+            style="color:white;font-weight:800;font-size:0.95rem;text-transform:uppercase;letter-spacing:0.4px;">Detalle
+            de Actividad</span>
+        </div>
+      </div>
+      <button type="button" onclick="closeFPDetailModal()"
+        style="background:rgba(255,255,255,0.25);border:none;width:30px;height:30px;border-radius:50%;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.9rem;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- BODY -->
+    <div class="modal-body p-3" style="background:#f0f2f5;flex:1;overflow-y:auto;">
+      <div class="card border-0 p-3"
+        style="border-radius:20px;background:#ffffff;margin-bottom:0;box-shadow:0 10px 30px rgba(0,0,0,0.06);">
+        <div class="card-body p-1">
+
+          <!-- TÍTULO PRINCIPAL CON ACENTO -->
+          <h4 id="fpD_titulo"
+            style="font-weight:900;color:#1e293b;margin-bottom:14px;font-size:1.1rem;border-left:4px solid #059669;padding-left:12px;line-height:1.35;">
+            -
+          </h4>
+
+          <!-- GRID DE DATOS 2 COLUMNAS -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-bottom:12px;">
+
+            <!-- DEPARTAMENTO -->
+            <div
+              style="grid-column:1/-1;background:#f8fafc;padding:8px 12px;border-radius:12px;border:1px solid #e2e8f0;">
+              <small
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:2px;">
+                <i class="fas fa-building mr-1" style="color:#059669;"></i>Dirección / Departamento
+              </small>
+              <span id="fpD_departamento" style="font-weight:800;color:#1e293b;font-size:0.85rem;">-</span>
+            </div>
+
+            <!-- FECHA -->
+            <div>
+              <small
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:3px;">Fecha</small>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-calendar-day" style="color:#059669;font-size:0.85rem;"></i>
+                <span id="fpD_fecha" style="font-weight:700;color:#334155;font-size:0.82rem;">-</span>
+              </div>
+            </div>
+
+            <!-- HORA -->
+            <div>
+              <small
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:3px;">Hora</small>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-clock" style="color:#059669;font-size:0.85rem;"></i>
+                <span id="fpD_hora" style="font-weight:700;color:#334155;font-size:0.82rem;">-</span>
+              </div>
+            </div>
+
+            <!-- RESPONSABLE / FUNCIONARIO -->
+            <div>
+              <small id="fpD_lblResponsable"
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:3px;">Responsable</small>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-user-check" style="color:#2563eb;font-size:0.85rem;"></i>
+                <span id="fpD_responsable" style="font-weight:700;color:#334155;font-size:0.82rem;">-</span>
+              </div>
+            </div>
+
+            <!-- CARGO (si aplica) -->
+            <div id="fpD_rowCargo" style="display:none;">
+              <small
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:3px;">Cargo</small>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-id-badge" style="color:#64748b;font-size:0.85rem;"></i>
+                <span id="fpD_cargo" style="font-weight:700;color:#334155;font-size:0.82rem;">-</span>
+              </div>
+            </div>
+
+            <!-- UBICACIÓN / LUGAR / ESTADO -->
+            <div style="grid-column:1/-1;">
+              <small
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:3px;">Ubicación
+                / Lugar</small>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-map-marker-alt" style="color:#ef4444;font-size:0.85rem;"></i>
+                <span id="fpD_lugar" style="font-weight:700;color:#334155;font-size:0.82rem;">-</span>
+              </div>
+            </div>
+
+            <!-- ESTATUS -->
+            <div>
+              <small
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:3px;">Estatus</small>
+              <span id="fpD_estatus" class="badge"
+                style="font-size:0.7rem;font-weight:800;padding:4px 10px;border-radius:8px;">PENDIENTE</span>
+            </div>
+
+            <!-- REGISTRADO POR -->
+            <div id="fpD_rowCreador">
+              <small
+                style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.6rem;display:block;margin-bottom:3px;">Registrado
+                Por</small>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-user-circle" style="color:#94a3b8;font-size:0.85rem;"></i>
+                <span id="fpD_creadoPor" style="font-weight:700;color:#64748b;font-size:0.78rem;">-</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- DESCRIPCIÓN DETALLADA -->
+          <div
+            style="background:#f8fafc;padding:12px 14px;border-radius:14px;border:1px dashed #cbd5e1;margin-top:8px;">
+            <small
+              style="color:#64748b;font-weight:800;text-transform:uppercase;font-size:0.62rem;display:block;margin-bottom:4px;">
+              <i class="fas fa-align-left mr-1"></i>Descripción / Detalle Estratégico
+            </small>
+            <p id="fpD_descripcion"
+              style="font-size:0.78rem;color:#334155;font-weight:600;line-height:1.45;margin-bottom:0;white-space:pre-wrap;">
+              -
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <div
+      style="background:#ffffff;padding:12px 22px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-shrink:0;">
+      <button type="button" id="fpD_btnEliminar" class="btn btn-sm"
+        style="background:#fef2f2;color:#ef4444;border:1px solid #fecaca;border-radius:10px;font-weight:800;padding:7px 16px;"
+        onclick="confirmDeleteFPDetail()">
+        <i class="fas fa-trash mr-1"></i> ELIMINAR
+      </button>
+      <button type="button" onclick="closeFPDetailModal()" class="btn btn-sm btn-light font-weight-bold"
+        style="border-radius:10px;padding:7px 20px;color:#475569;">
+        CERRAR
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<div id="fpBackdrop" class="modal-backdrop-custom" style="display:none;"
+  onclick="closeFPModal();closePendienteModal();closeDeptEventoModal();closeDelegadoModal();closeFPDetailModal();">
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* --- BARRA DE NAVEGACIÓN GLOBAL --- */
+  .ag-menu-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    width: 100%;
+    background: #e0e5ec;
+    padding: 6px 8px;
+    border-radius: 14px;
+    box-shadow: 8px 8px 16px #c8cdd3, -8px -8px 16px #ffffff;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+
+  .ag-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #64748b;
+    text-decoration: none;
+    background: #e0e5ec;
+    box-shadow: 4px 4px 8px #c8cdd3, -4px -4px 8px #ffffff;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .ag-menu-btn:hover {
+    color: #059669;
+    transform: translateY(-2px);
+    text-decoration: none;
+    box-shadow: 4px 4px 8px #c8cdd3, -4px -4px 8px #ffffff;
+  }
+
+  .ag-menu-btn.active {
+    background: linear-gradient(135deg, #065f46, #059669);
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.4);
+  }
+
+  .ag-menu-btn.active i {
+    color: #ffffff !important;
+  }
+
+  .ag-badge-menu-count {
+    background: #cbd5e1;
+    color: #334155;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 0.62rem;
+    font-weight: 900;
+  }
+
+  .ag-menu-btn.active .ag-badge-menu-count {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+  }
+
+  .agenda-nav-bar {
+    display: none;
+  }
+
+  .label-sm {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: #64748b;
+    margin-bottom: 3px;
+    display: block;
+    text-transform: uppercase;
+  }
+
+  .fp-badge {
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 0.6rem;
+    font-weight: 800;
+  }
+
+  .fp-badge-pendiente {
+    background: #fef3c7;
+    color: #d97706;
+  }
+
+  .fp-badge-completado {
+    background: #d1fae5;
+    color: #059669;
+  }
+
+  .fp-badge-cancelado {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+
+  .fp-empty {
+    text-align: center;
+    padding: 40px;
+    color: #94a3b8;
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+
+  .fp-empty i {
+    font-size: 2rem;
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  .pend-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 12px 15px;
+    margin-bottom: 10px;
+    box-shadow: 3px 3px 8px #d1d5db, -3px -3px 8px #fff;
+    border-left: 4px solid #e5e7eb;
+  }
+
+  .pend-alta {
+    border-left-color: #ef4444;
+  }
+
+  .pend-media {
+    border-left-color: #f59e0b;
+  }
+
+  .pend-baja {
+    border-left-color: #10b981;
+  }
+
+  .pend-prio {
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: 0.55rem;
+    font-weight: 900;
+  }
+
+  .pend-prio-alta {
+    background: #fef2f2;
+    color: #ef4444;
+  }
+
+  .pend-prio-media {
+    background: #fffbeb;
+    color: #f59e0b;
+  }
+
+  .pend-prio-baja {
+    background: #ecfdf5;
+    color: #10b981;
+  }
+
+  .prio-btn {
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .modal-backdrop-custom {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 9998;
+  }
+
+  /* --- INDICADORES / KPIS SUPERIORES --- */
+  .fp-kpis-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+    margin-top: 28px !important;
+    margin-bottom: 28px !important;
+    clear: both;
+  }
+
+  .fp-kpi-card {
+    padding: 12px 10px;
+    border-radius: 14px;
+    transition: all 0.2s;
+  }
+
+  .fp-kpi-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .fp-kpi-val {
+    font-size: 1.55rem;
+    font-weight: 900;
+    line-height: 1.1;
+  }
+
+  .fp-kpi-label {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: block;
+    margin-top: 4px;
+  }
+
+  /* --- BOTONES DE ACCIÓN RÁPIDA (IMAGEN 1) --- */
+  .btn-premium-save {
+    border-radius: 12px !important;
+    padding: 7px 16px !important;
+    font-weight: 800 !important;
+    font-size: 0.7rem !important;
+    letter-spacing: 0.4px !important;
+    text-transform: uppercase !important;
+    border: none !important;
+    outline: none !important;
+    color: #ffffff !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    cursor: pointer !important;
+    line-height: 1.2 !important;
+  }
+
+  .btn-premium-save:hover {
+    transform: translateY(-2px) !important;
+    color: #ffffff !important;
+  }
+
+  .btn-action-evento {
+    background: linear-gradient(135deg, #047857 0%, #10b981 100%) !important;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35) !important;
+  }
+
+  .btn-action-evento:hover {
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.5) !important;
+  }
+
+  .btn-action-abordaje {
+    background: linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%) !important;
+    box-shadow: 0 4px 12px rgba(139, 92, 246, 0.35) !important;
+  }
+
+  .btn-action-abordaje:hover {
+    box-shadow: 0 6px 16px rgba(139, 92, 246, 0.5) !important;
+  }
+
+  .btn-action-asignacion {
+    background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%) !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+  }
+
+  .btn-action-asignacion:hover {
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.5) !important;
+  }
+
+  .btn-sec {
+    background: #e0e5ec !important;
+    color: #475569 !important;
+    border: none !important;
+    outline: none !important;
+    border-radius: 12px !important;
+    padding: 6px 14px !important;
+    font-size: 0.7rem !important;
+    font-weight: 800 !important;
+    box-shadow: 3px 3px 6px #c8cdd3, -3px -3px 6px #ffffff !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    cursor: pointer !important;
+    text-decoration: none !important;
+  }
+
+  .btn-sec:hover {
+    color: #059669 !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 2px 2px 4px #c8cdd3, -2px -2px 4px #ffffff !important;
+  }
+
+  /* --- TABS NAV PREMIUM (IMAGEN 2) --- */
+  .tabs-container-premium {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 20px;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .nav-pills-premium {
+    background: #e0e5ec;
+    padding: 4px;
+    border-radius: 30px;
+    box-shadow: inset 3px 3px 6px #c8cdd3, inset -3px -3px 6px #ffffff;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 2px;
+    max-width: 100%;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .nav-link-premium {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border: none !important;
+    border-radius: 25px;
+    background: transparent;
+    color: #64748b;
+    font-weight: 700;
+    font-size: 0.65rem;
+    transition: all 0.25s ease;
+    cursor: pointer;
+    outline: none !important;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .nav-link-premium:hover {
+    color: #059669;
+  }
+
+  .nav-link-premium.active {
+    background: #e0e5ec;
+    color: #059669;
+    font-weight: 900;
+    box-shadow: inset 2px 2px 5px #c8cdd3, inset -2px -2px 5px #ffffff;
+  }
+
+  .nav-link-premium .tab-icon-wrapper {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: #e0e5ec;
+    box-shadow: 1px 1px 3px #c8cdd3, -1px -1px 3px #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    color: #64748b;
+    transition: all 0.25s ease;
+  }
+
+  .nav-link-premium.active .tab-icon-wrapper {
+    background: linear-gradient(135deg, #047857, #10b981);
+    color: #ffffff;
+    box-shadow: 0 3px 8px rgba(5, 150, 105, 0.4);
+  }
+
+  .badge-tab-count {
+    background: #cbd5e1;
+    color: #334155;
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-size: 0.6rem;
+    font-weight: 900;
+    margin-left: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .nav-link-premium.active .badge-tab-count {
+    background: rgba(5, 150, 105, 0.15);
+    color: #059669;
+  }
+
+  /* --- CUADRÍCULA SEMANAL FONPESCA (7 COLUMNAS) --- */
+  .fp-week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .fp-day-col {
+    background: #f8fafc;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    min-height: 380px;
+    overflow: hidden;
+    transition: all 0.2s;
+  }
+
+  .fp-day-today {
+    background: #f0fdf4;
+    border: 2px solid #059669;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.15);
+  }
+
+  .fp-day-header {
+    padding: 8px 10px;
+    background: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #cbd5e1;
+  }
+
+  .fp-day-today .fp-day-header {
+    background: #dcfce7;
+    border-bottom-color: #86efac;
+  }
+
+  .fp-day-name {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 900;
+    color: #1e293b;
+    text-transform: uppercase;
+  }
+
+  .fp-day-date {
+    display: block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: #64748b;
+  }
+
+  .fp-day-badge {
+    background: #64748b;
+    color: #fff;
+    padding: 1px 6px;
+    border-radius: 10px;
+    font-size: 0.58rem;
+    font-weight: 900;
+  }
+
+  .fp-day-today .fp-day-badge {
+    background: #059669;
+  }
+
+  .fp-day-add-btn {
+    background: none;
+    border: none;
+    color: #059669;
+    font-size: 0.7rem;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+
+  .fp-day-add-btn:hover {
+    background: rgba(5, 150, 105, 0.15);
+  }
+
+  .fp-day-body {
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    overflow-y: auto;
+    max-height: 480px;
+  }
+
+  .fp-day-empty {
+    text-align: center;
+    padding: 30px 6px;
+    color: #94a3b8;
+    font-size: 0.65rem;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* --- TARJETAS EN CADA DÍA --- */
+  .fp-card-item {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 6px 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    border-left: 3px solid #cbd5e1;
+    transition: all 0.2s ease;
+    cursor: pointer !important;
+  }
+
+  .fp-card-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+  }
+
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  .fp-card-asig {
+    border-left-color: #2563eb;
+  }
+
+  .fp-card-evento {
+    border-left-color: #059669;
+  }
+
+  .fp-card-abordaje {
+    border-left-color: #8b5cf6;
+  }
+
+  .fp-item-tag {
+    font-size: 0.52rem;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  .fp-tag-asig {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  .fp-tag-evento {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .fp-tag-abordaje {
+    background: #f3e8ff;
+    color: #6b21a8;
+  }
+
+  .fp-del-btn {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 0.75rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+
+  .fp-del-btn:hover {
+    color: #ef4444;
+  }
+
+  .fp-item-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #1e293b;
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fp-item-desc {
+    font-size: 0.62rem;
+    color: #64748b;
+    margin-top: 1px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .fp-item-sub {
+    font-size: 0.58rem;
+    color: #94a3b8;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @media(max-width: 992px) {
+    .fp-kpis-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .fp-week-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media(max-width: 576px) {
+    .fp-kpis-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .fp-week-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .tabs-container-premium {
+      overflow-x: auto;
+      justify-content: flex-start;
+    }
+
+    .nav-pills-premium {
+      flex-wrap: nowrap;
+    }
+  }
+
+  /* Fix visibilidad modales y estilo unificado del sistema */
+  .portal-inset-input {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    padding: 7px 12px !important;
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+    color: #1e293b !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    display: block;
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.05), inset -2px -2px 5px rgba(255, 255, 255, 0.8) !important;
+    transition: all 0.2s ease;
+  }
+
+  .portal-inset-input:focus {
+    background: #ffffff !important;
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+    outline: none !important;
+  }
+
+  .portal-inset-input:disabled {
+    background: #e2e8f0 !important;
+    color: #475569 !important;
+    box-shadow: none !important;
+  }
+
+  .label-sm {
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    color: #475569 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+    margin-bottom: 4px !important;
+    display: block !important;
+  }
+
+  .modal-manual {
+    display: none;
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: rgba(15, 23, 42, 0.65) !important;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 99999 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    box-sizing: border-box !important;
+  }
+
+  .modal-manual.active,
+  .modal-manual.show,
+  .modal-manual[style*="flex"] {
+    display: flex !important;
+  }
+
+  .modal-manual-content {
+    position: relative;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 24px !important;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35) !important;
+    border: 1px solid rgba(255, 255, 255, 0.4) !important;
+    overflow: hidden;
+    animation: modalPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  @keyframes modalPop {
+    from {
+      opacity: 0;
+      transform: scale(0.92) translateY(10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function filtrarPorDepto(dept) {
+    const url = new URL(window.location.href);
+    if (dept) {
+      url.searchParams.set('dept', dept);
+    } else {
+      url.searchParams.delete('dept');
+    }
+    window.location.href = url.toString();
+  }
+
+  function cambiarSemana(semana) {
+    const url = new URL(window.location.href);
+    if (semana) {
+      url.searchParams.set('semana', semana);
+    }
+    window.location.href = url.toString();
+  }
+
+  function switchFPTab(btn, tab) {
+    document.querySelectorAll('.fp-tab-pane').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.nav-link-premium').forEach(el => el.classList.remove('active'));
+    const target = document.getElementById('tab-' + tab);
+    if (target) target.style.display = 'block';
+    if (btn) btn.classList.add('active');
+  }
+
+  function showFPModal(tipo) {
+    const cfg = {
+      asignacion: { title: 'Nueva Asignación', icon: 'fa-tasks', bg: 'linear-gradient(90deg,#2563eb,#3b82f6)' },
+      abordaje: { title: 'Registrar Abordaje', icon: 'fa-users', bg: 'linear-gradient(90deg,#8b5cf6,#7c3aed)' }
+    };
+    const c = cfg[tipo] || cfg.asignacion;
+    document.getElementById('fpModalTitle').textContent = c.title;
+    document.getElementById('fpModalIcon').className = 'fas ' + c.icon;
+    document.getElementById('fpModalHeader').style.background = c.bg;
+    document.getElementById('fp_tipo').value = tipo;
+    ['asignacion', 'abordaje'].forEach(t => {
+      const el = document.getElementById('fp_f_' + t);
+      if (el) el.style.display = t === tipo ? 'block' : 'none';
+    });
+    document.getElementById('fpModal').style.display = 'flex';
+  }
+
+  function closeFPModal() {
+    document.getElementById('fpModal').style.display = 'none';
+  }
+
+  function showDeptEventoModal(tipo, fecha) {
+    tipo = tipo || 'evento';
+    const tipoEl = document.getElementById('deptEvTipo');
+    if (tipoEl) tipoEl.value = tipo;
+    onDeptEvTipoChange(tipo);
+    if (fecha) {
+      const fechaEl = document.getElementById('deptEvFecha');
+      if (fechaEl) fechaEl.value = fecha;
+    }
+    document.getElementById('deptEventoModal').style.display = 'flex';
+  }
+
+  function closeDeptEventoModal() {
+    document.getElementById('deptEventoModal').style.display = 'none';
+  }
+
+  function onDeptEvTipoChange(tipo) {
+    const isAbordaje = tipo === 'abordaje';
+    document.getElementById('deptEvModalTitle').textContent = isAbordaje ? 'Nuevo Abordaje de Departamento' : 'Nuevo Evento de Departamento';
+    document.getElementById('deptEvModalIcon').className = isAbordaje ? 'fas fa-users' : 'fas fa-calendar-check';
+    document.getElementById('deptEvModalHeader').style.background = isAbordaje ? 'linear-gradient(135deg,#8b5cf6,#7c3aed)' : 'linear-gradient(135deg,#059669,#10b981)';
+  }
+
+  function showDelegadoModal() {
+    document.getElementById('delegadoModal').style.display = 'flex';
+  }
+
+  function closeDelegadoModal() {
+    document.getElementById('delegadoModal').style.display = 'none';
+  }
+
+  function showPendienteModal() {
+    document.getElementById('pendienteModal').style.display = 'flex';
+  }
+
+  function closePendienteModal() {
+    document.getElementById('pendienteModal').style.display = 'none';
+  }
+
+  // ─── MODAL DETALLE DE ACTIVIDAD (EVENTO, ABORDAJE, ASIGNACIÓN) ───
+  let currentDetailFP = null;
+
+  function openFPDetailFromEl(el, category) {
+    if (!el || !el.dataset || !el.dataset.item) return;
+    try {
+      const item = JSON.parse(el.dataset.item);
+      showFPItemDetail(category, item);
+    } catch (e) {
+      console.error("Error al parsear datos de actividad:", e);
+    }
+  }
+  window.openFPDetailFromEl = openFPDetailFromEl;
+
+  function showFPItemDetail(category, item) {
+    if (!item) return;
+    currentDetailFP = { category: category, item: item };
+
+    const header = document.getElementById('fpDetailHeader');
+    const icon = document.getElementById('fpDetailIcon');
+    const badge = document.getElementById('fpDetailBadge');
+    const title = document.getElementById('fpD_titulo');
+    const dept = document.getElementById('fpD_departamento');
+    const fecha = document.getElementById('fpD_fecha');
+    const hora = document.getElementById('fpD_hora');
+    const resp = document.getElementById('fpD_responsable');
+    const lblResp = document.getElementById('fpD_lblResponsable');
+    const cargoRow = document.getElementById('fpD_rowCargo');
+    const cargo = document.getElementById('fpD_cargo');
+    const lugar = document.getElementById('fpD_lugar');
+    const estatus = document.getElementById('fpD_estatus');
+    const creador = document.getElementById('fpD_creadoPor');
+    const desc = document.getElementById('fpD_descripcion');
+
+    const isEvento = category === 'evento';
+    const isAbordaje = category === 'abordaje' || (item.tipo === 'abordaje' || item.tipo_actividad === 'abordaje');
+    const isAsig = category === 'asignacion' || item.tipo_actividad === 'asignacion';
+
+    if (isAbordaje) {
+      header.style.background = 'linear-gradient(135deg,#8b5cf6,#7c3aed)';
+      icon.className = 'fas fa-users';
+      badge.innerText = 'ABORDAJE INSTITUCIONAL';
+      badge.style.color = '#7c3aed';
+      title.style.borderLeftColor = '#8b5cf6';
+    } else if (isAsig) {
+      header.style.background = 'linear-gradient(135deg,#2563eb,#3b82f6)';
+      icon.className = 'fas fa-tasks';
+      badge.innerText = 'ASIGNACIÓN DE FUNCIONARIO';
+      badge.style.color = '#2563eb';
+      title.style.borderLeftColor = '#2563eb';
+    } else {
+      header.style.background = 'linear-gradient(135deg,#059669,#10b981)';
+      icon.className = 'fas fa-calendar-check';
+      badge.innerText = 'EVENTO DEPARTAMENTAL';
+      badge.style.color = '#059669';
+      title.style.borderLeftColor = '#059669';
+    }
+
+    title.innerText = item.titulo || item.funcionario_nombre || 'Actividad FONPESCA';
+    dept.innerText = item.departamento || 'General / Consolidado';
+
+    let fStr = '-';
+    if (item.fecha) {
+      fStr = formatDateDisplay(item.fecha);
+    } else if (item.fecha_actividad) {
+      fStr = formatDateDisplay(item.fecha_actividad);
+    }
+    fecha.innerText = fStr;
+    hora.innerText = item.hora || 'No definida';
+
+    if (isEvento) {
+      lblResp.innerText = 'Responsable';
+      resp.innerText = item.responsable || item.creado_por || 'No asignado';
+      cargoRow.style.display = 'none';
+    } else {
+      lblResp.innerText = 'Funcionario';
+      resp.innerText = item.funcionario_nombre || item.responsable || 'No asignado';
+      if (item.cargo) {
+        cargoRow.style.display = 'block';
+        cargo.innerText = item.cargo;
+      } else {
+        cargoRow.style.display = 'none';
+      }
+    }
+
+    let loc = [];
+    if (item.lugar) loc.push(item.lugar);
+    if (item.estado) loc.push(item.estado);
+    if (item.municipio) loc.push(item.municipio);
+    if (item.traslado_origen || item.traslado_destino) {
+      loc.push((item.traslado_origen || '') + ' → ' + (item.traslado_destino || ''));
+    }
+    lugar.innerText = loc.length > 0 ? loc.join(' - ') : 'Sede institucional / No especificado';
+
+    const st = (item.estatus || 'pendiente').toLowerCase();
+    estatus.innerText = st.toUpperCase();
+    if (st === 'completado' || st === 'completada') {
+      estatus.style.background = '#dcfce7';
+      estatus.style.color = '#15803d';
+    } else if (st === 'cancelado' || st === 'cancelada') {
+      estatus.style.background = '#fee2e2';
+      estatus.style.color = '#b91c1c';
+    } else {
+      estatus.style.background = '#fef3c7';
+      estatus.style.color = '#b45309';
+    }
+
+    creador.innerText = item.creado_por || 'Sistema';
+    desc.innerText = item.descripcion || item.abordaje_detalle || item.observaciones || 'Sin descripción adicional registrada.';
+
+    const modal = document.getElementById('fpDetailModal');
+    if (modal) modal.style.display = 'flex';
+  }
+  window.showFPItemDetail = showFPItemDetail;
+
+  function closeFPDetailModal() {
+    const modal = document.getElementById('fpDetailModal');
+    if (modal) modal.style.display = 'none';
+    currentDetailFP = null;
+  }
+  window.closeFPDetailModal = closeFPDetailModal;
+
+  function confirmDeleteFPDetail() {
+    if (!currentDetailFP || !currentDetailFP.item) return;
+    const id = currentDetailFP.item.id;
+    const isEvento = currentDetailFP.category === 'evento';
+    closeFPDetailModal();
+    if (isEvento) {
+      deleteDeptEvento(id);
+    } else {
+      deleteFPItem(id);
+    }
+  }
+  window.confirmDeleteFPDetail = confirmDeleteFPDetail;
+
+  function formatDateDisplay(dStr) {
+    if (!dStr) return '-';
+    try {
+      const parts = dStr.split('-');
+      if (parts.length === 3) return parts[2] + '/' + parts[1] + '/' + parts[0];
+    } catch (e) { }
+    return dStr;
+  }
+
+  function setPrioridad(val) {
+    document.getElementById('pend_prioridad').value = val;
+    document.querySelectorAll('.prio-btn').forEach(b => b.style.opacity = b.dataset.val === val ? '1' : '0.5');
+  }
+
+  async function saveFPItem() {
+    const data = {
+      tipo_actividad: document.getElementById('fp_tipo').value,
+      semana_inicio: document.getElementById('fp_semana').value,
+      departamento: document.getElementById('fp_departamento') ? document.getElementById('fp_departamento').value : '',
+      funcionario_nombre: document.getElementById('fp_funcionario').value,
+      cargo: document.getElementById('fp_cargo').value,
+      fecha_actividad: document.getElementById('fp_fecha').value,
+      estado: document.getElementById('fp_estado').value,
+      municipio: document.getElementById('fp_municipio').value,
+      hora: document.getElementById('fp_hora').value,
+      estatus: document.getElementById('fp_estatus').value,
+      observaciones: document.getElementById('fp_obs').value,
+      descripcion: document.getElementById('fp_descripcion') ? document.getElementById('fp_descripcion').value : '',
+      abordaje_detalle: document.getElementById('fp_abordaje_det') ? document.getElementById('fp_abordaje_det').value : ''
+    };
+    if (!data.funcionario_nombre) {
+      showToast('error', 'Complete el nombre del funcionario');
+      return;
+    }
+    try {
+      const res = await fetch('/agenda/api/fonpesca/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        showToast('success', 'Registro guardado con éxito');
+        closeFPModal();
+        setTimeout(() => location.reload(), 900);
+      } else {
+        const e = await res.json();
+        showToast('error', e.error || 'Error al guardar');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function deleteFPItem(id) {
+    const r = await Swal.fire({
+      title: '¿Eliminar actividad?',
+      text: 'Esta acción no se puede deshacer',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+    try {
+      const res = await fetch('/agenda/api/fonpesca/items/' + id, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('success', 'Actividad eliminada');
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showToast('error', 'Error al eliminar');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function saveDeptEvento() {
+    const titulo = document.getElementById('deptEvTitulo').value.trim();
+    if (!titulo) {
+      showToast('error', 'El título de la actividad es requerido');
+      return;
+    }
+    const deptEl = document.getElementById('deptEvDept');
+    const deptVal = (deptEl && deptEl.value) ? deptEl.value.trim() : '{{ user_dept or current_user.departamento_usuario or current_user.departamento_fonpesca or "" }}';
+    const data = {
+      titulo: titulo,
+      tipo: document.getElementById('deptEvTipo').value,
+      responsable: document.getElementById('deptEvResponsable') ? document.getElementById('deptEvResponsable').value.trim() : '',
+      departamento: deptVal || '{{ user_dept or current_user.departamento_usuario or current_user.departamento_fonpesca or "" }}',
+      fecha: document.getElementById('deptEvFecha').value || null,
+      hora: document.getElementById('deptEvHora').value || null,
+      lugar: document.getElementById('deptEvLugar').value || null,
+      descripcion: document.getElementById('deptEvDesc').value || null,
+      semana_inicio: '{{ semana_inicio.isoformat() }}'
+    };
+    try {
+      const r = await fetch('/agenda/api/fonpesca/dept-evento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (r.ok) {
+        showToast('success', 'Actividad departamental registrada');
+        closeDeptEventoModal();
+        setTimeout(() => location.reload(), 900);
+      } else {
+        const err = await r.json();
+        showToast('error', err.error || 'Error al registrar evento');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function deleteDeptEvento(id) {
+    const r = await Swal.fire({
+      title: '¿Eliminar evento?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+    try {
+      const res = await fetch('/agenda/api/fonpesca/dept-evento/' + id, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('success', 'Evento eliminado');
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showToast('error', 'Error al eliminar');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function saveDelegado() {
+    const delegadoId = document.getElementById('delegadoUserId').value;
+    if (!delegadoId) {
+      showToast('error', 'Seleccione un funcionario para delegar');
+      return;
+    }
+    const dept = document.getElementById('delegadoDept') ? document.getElementById('delegadoDept').value : '';
+    try {
+      const r = await fetch('/agenda/api/fonpesca/delegate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delegado_id: delegadoId, departamento: dept })
+      });
+      if (r.ok) {
+        showToast('success', 'Delegado asignado con éxito');
+        closeDelegadoModal();
+        setTimeout(() => location.reload(), 900);
+      } else {
+        const err = await r.json();
+        showToast('error', err.error || 'Error al asignar delegado');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function onDelegadoDeptChange(dept) {
+    const select = document.getElementById('delegadoUserId');
+    if (!select) return;
+    select.innerHTML = '<option value="">Cargando personal...</option>';
+    try {
+      const res = await fetch(`/agenda/api/fonpesca/usuarios-dept?dept=${encodeURIComponent(dept || '')}`);
+      if (!res.ok) throw new Error('Error al cargar');
+      const users = await res.json();
+      select.innerHTML = '<option value="">— Seleccionar funcionario de la oficina/área —</option>';
+      if (users.length === 0) {
+        select.innerHTML = '<option value="">No hay funcionarios registrados en este departamento</option>';
+      } else {
+        users.forEach(u => {
+          const opt = document.createElement('option');
+          opt.value = u.id;
+          opt.textContent = `${u.nombre_corto} (${u.cargo})`;
+          select.appendChild(opt);
+        });
+      }
+    } catch (e) {
+      select.innerHTML = '<option value="">Error al cargar funcionarios</option>';
+    }
+  }
+
+  async function revocarDelegado(id) {
+    if (!confirm('¿Desea revocar la delegación de este funcionario?')) return;
+    try {
+      const r = await fetch(`/agenda/api/fonpesca/delegate/${id}`, { method: 'DELETE' });
+      if (r.ok) {
+        showToast('success', 'Delegación revocada correctamente');
+        setTimeout(() => location.reload(), 900);
+      } else {
+        const err = await r.json();
+        showToast('error', err.error || 'Error al revocar delegación');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function savePendiente() {
+    const data = {
+      titulo: document.getElementById('pend_titulo').value,
+      descripcion: document.getElementById('pend_desc').value,
+      responsable: document.getElementById('pend_resp').value,
+      fecha_limite: document.getElementById('pend_fecha').value,
+      prioridad: document.getElementById('pend_prioridad').value
+    };
+    if (!data.titulo) {
+      showToast('error', 'Escriba el título del pendiente');
+      return;
+    }
+    try {
+      const res = await fetch('/agenda/api/fonpesca/pendientes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        showToast('success', 'Pendiente agregado');
+        closePendienteModal();
+        setTimeout(() => location.reload(), 900);
+      } else {
+        showToast('error', 'Error al guardar');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function completarPendiente(id) {
+    try {
+      const res = await fetch('/agenda/api/fonpesca/pendientes/' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estatus: 'completado' })
+      });
+      if (res.ok) {
+        showToast('success', '¡Marcado como completado!');
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showToast('error', 'Error al actualizar');
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+
+  async function deletePendiente(id) {
+    const r = await Swal.fire({
+      title: '¿Eliminar pendiente?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+    try {
+      const res = await fetch('/agenda/api/fonpesca/pendientes/' + id, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('success', 'Eliminado');
+        setTimeout(() => location.reload(), 800);
+      }
+    } catch (e) {
+      showToast('error', 'Error de conexión');
+    }
+  }
+</script>
+{% endblock %}

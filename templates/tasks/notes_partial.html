@@ -1,0 +1,8 @@
+<div id="notesWrapper" hx-get="{{ url_for('tasks.get_notes', id=task.id) }}"
+    hx-trigger="every 4s [document.activeElement.id !== 'taskNotesArea']" hx-swap="outerHTML">
+    <textarea id="taskNotesArea" name="notas" class="neumorphic-inset" rows="3"
+        style="width: 100%; padding: 15px; border: none; border-radius: 12px; resize: vertical; font-family: inherit; font-size: 0.9rem; color: var(--text-color); background: transparent; line-height: 1.5; margin-top: 8px; outline: none; transition: box-shadow 0.3s;"
+        placeholder="Escriba aquí notas rápidas, dudas o recordatorios sobre esta asignación..."
+        hx-post="{{ url_for('tasks.save_notes', id=task.id) }}" hx-trigger="keyup delay:2s, change" hx-swap="none"
+        oninput="document.getElementById('notasStatus').innerHTML = '';">{{ task.notas_libres or '' }}</textarea>
+</div>

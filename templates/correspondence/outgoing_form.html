@@ -1,0 +1,410 @@
+{% extends "base.html" if full_layout|default(True) else "base_empty.html" %}
+{% block content %}
+<style>
+    .form-section-title {
+        font-size: 0.65rem;
+        font-weight: 900;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #e2e8f0;
+        margin-bottom: 18px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .form-group label {
+        font-size: 0.6rem;
+        font-weight: 900;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .form-control {
+        width: 100%;
+        padding: 10px 14px;
+        border-radius: 12px;
+        border: none;
+        background: var(--bg-color);
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-color);
+        box-sizing: border-box;
+        font-family: inherit;
+        transition: box-shadow 0.2s;
+    }
+
+    .form-control:focus {
+        outline: none;
+        box-shadow: inset 3px 3px 6px var(--shadow-dark), inset -3px -3px 6px var(--shadow-light);
+    }
+
+    select.form-control {
+        cursor: pointer;
+    }
+
+    textarea.form-control {
+        resize: vertical;
+        min-height: 160px;
+        line-height: 1.6;
+    }
+
+    .required-star {
+        color: #ef4444;
+        margin-left: 2px;
+    }
+</style>
+
+<div style="max-width: 860px; margin: 0 auto;">
+    <!-- Header -->
+    <div class="header-section" style="display: flex; align-items: center; gap: 15px; margin-bottom: 25px;">
+        <a href="{{ url_for('correspondence.outgoing_list') }}" class="btn-back-circle neumorphic" title="Volver" style="width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">
+            <i class="fas fa-arrow-left" style="font-size: 1.1rem;"></i>
+        </a>
+        <div>
+            <h1 style="margin: 0; font-weight: 900; letter-spacing: -1.2px; font-size: 2.1rem; color: #1e293b; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-file-signature" style="color: #e11d48; font-size: 1.8rem;"></i>
+                {{ 'Editar Correspondencia' if item else 'Nueva Correspondencia Oficial' }}
+            </h1>
+            <p style="margin: 2px 0 0 0; opacity: 0.8; font-size: 0.85rem; font-weight: 700; color: #64748b; letter-spacing: 0.2px;">
+                Documento oficial de FONPESCA destinado a entidades externas
+            </p>
+        </div>
+    </div>
+    <form method="POST"
+        action="{{ url_for('correspondence.outgoing_edit', id=item.id) if item else url_for('correspondence.outgoing_new') }}"
+        enctype="multipart/form-data">
+
+        <div class="card neumorphic" style="padding: 30px; border-radius: 20px;">
+
+            <!-- Cintillo Azul -->
+            <div
+                style="background: linear-gradient(135deg, #1e3a8a, #1d4ed8); padding: 15px 25px; border-radius: 20px 20px 0 0; display: flex; align-items: center; justify-content: space-between; margin: -30px -30px 25px -30px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-file-alt" style="color: white; font-size: 1.1rem;"></i>
+                    <div style="text-align: left;">
+                        <div
+                            style="font-size: 0.55rem; font-weight: 800; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 1px;">
+                            Documento Oficial</div>
+                        <div id="displayTipoDoc"
+                            style="font-weight: 900; color: white; font-size: 0.9rem; text-transform: uppercase;">{{
+                            item.tipo_documento if item else 'NUEVO DOCUMENTO' }}</div>
+                    </div>
+                </div>
+                {% if item %}
+                <div style="background: rgba(255,255,255,0.15); border-radius: 10px; padding: 6px 14px;">
+                    <span style="color: white; font-size: 0.7rem; font-weight: 800; text-transform: uppercase;">
+                        {% if item.estado == 'BORRADOR' %}
+                        <i class="fas fa-pencil-alt" style="color: #94a3b8;"></i> BORRADOR
+                        {% elif item.estado == 'DEVUELTA' %}
+                        <i class="fas fa-undo" style="color: #fbbf24;"></i> DEVUELTA
+                        {% else %}
+                        <i class="fas fa-check-circle" style="color: #86efac;"></i> {{ item.estado.replace('_', ' ') }}
+                        {% endif %}
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Sección 1: Documento, Tipo y Prioridad -->
+            <div class="form-section-title">
+                <i class="fas fa-tag" style="color: var(--primary);"></i> Clasificación y Adjunto del Documento
+            </div>
+            <div
+                style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 20px; margin-bottom: 25px; align-items: end;">
+                <div class="form-group">
+                    <label>Archivo Adjunto (Requerido para enviar) <span class="required-star">*</span></label>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <input type="file" name="archivo" id="editFile" class="form-control neumorphic-inset"
+                            accept=".pdf,.doc,.docx"
+                            style="background: white; border: 1px dashed #cbd5e1; cursor: pointer; padding: 10px; flex-grow: 1;"
+                            onchange="validateFileSelection()">
+                        <button type="button" onclick="analyzeDocument()" id="btnAnalyzeAI" class="neumorphic"
+                            style="width: 45px; height: 45px; border-radius: 12px; border: none; cursor: pointer; color: #e11d48; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"
+                            title="Analizar con IA y autocompletar formulario">
+                            <i class="fas fa-magic" style="font-size: 1.2rem;"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Tipo de Documento <span class="required-star">*</span></label>
+                    <select name="tipo_documento" class="form-control neumorphic-inset" required>
+                        <option value="">— Seleccionar —</option>
+                        {% for tipo in ['Oficio', 'Memorando', 'Circular', 'Informe', 'Comunicado', 'Resolución'] %}
+                        <option value="{{ tipo }}" {{ 'selected' if item and item.tipo_documento and
+                            item.tipo_documento|lower==tipo|lower }}>{{ tipo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Prioridad (Matriz Eisenhower)</label>
+                    <select name="prioridad" class="form-control neumorphic-inset">
+                        {% for p in ['Urgente e Importante', 'No Urgente pero Importante', 'Urgente pero No Importante'] %}
+                        <option value="{{ p }}" {{ 'selected' if item and item.prioridad and
+                            item.prioridad|lower==p|lower else ('selected' if p=='No Urgente pero Importante' and not
+                            item) }}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Sección 2: Destinatario -->
+            <div class="form-section-title">
+                <i class="fas fa-building" style="color: var(--primary);"></i> Destinatario
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 25px;">
+                <div class="form-group">
+                    <label>Dirigido a (Nombre) <span class="required-star">*</span></label>
+                    <input type="text" name="dirigido_a" class="form-control neumorphic-inset"
+                        placeholder="Ej: Lic. Juan Pérez" value="{{ item.dirigido_a if item else '' }}" required>
+                </div>
+                <div class="form-group">
+                    <label>Cargo del Destinatario</label>
+                    <input type="text" name="cargo_destino" class="form-control neumorphic-inset"
+                        placeholder="Ej: Director General" value="{{ item.cargo_destino or '' if item else '' }}">
+                </div>
+                <div class="form-group">
+                    <label>Institución / Ministerio</label>
+                    <input type="text" name="institucion_destino" class="form-control neumorphic-inset"
+                        placeholder="Ej: MINPESCA" value="{{ item.institucion_destino or '' if item else '' }}">
+                </div>
+            </div>
+
+            <!-- Sección 3: Contenido -->
+            <div class="form-section-title">
+                <i class="fas fa-align-left" style="color: var(--primary);"></i> Contenido del Documento
+            </div>
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label>Título / Asunto <span class="required-star">*</span></label>
+                <input type="text" name="titulo" class="form-control neumorphic-inset"
+                    placeholder="Ej: Solicitud de información sobre el programa..."
+                    value="{{ item.titulo if item else '' }}" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 25px;">
+                <label>Cuerpo del Documento <span class="required-star">*</span></label>
+                <textarea name="cuerpo" class="form-control neumorphic-inset"
+                    placeholder="Redacta el contenido del documento aquí..."
+                    required>{{ item.cuerpo if item else '' }}</textarea>
+            </div>
+
+            <!-- Remitente (solo lectura) -->
+            <div class="form-section-title">
+                <i class="fas fa-user-tie" style="color: var(--primary);"></i> Remitente
+            </div>
+            <div class="neumorphic-inset"
+                style="padding: 12px 18px; border-radius: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 25px;">
+                <div
+                    style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #6366f1); display: flex; align-items: center; justify-content: center; color: white; font-weight: 900; font-size: 0.9rem; flex-shrink: 0;">
+                    {{ current_user.nombres[0] }}{{ current_user.apellidos[0] }}
+                </div>
+                <div>
+                    <div style="font-weight: 800; font-size: 0.9rem; color: var(--text-color);">{{ current_user.nombres
+                        }} {{ current_user.apellidos }}</div>
+                    <div style="font-size: 0.7rem; color: #64748b;">{{ current_user.cargo or current_user.rol }} — {{
+                        current_user.unidad_pertenencia.nombre if current_user.unidad_pertenencia else 'Sin unidad' }}
+                    </div>
+                </div>
+                <div
+                    style="margin-left: auto; font-size: 0.65rem; font-weight: 900; color: #10b981; background: #dcfce7; padding: 4px 12px; border-radius: 20px;">
+                    <i class="fas fa-lock" style="margin-right: 4px;"></i>CAMPO AUTOMÁTICO
+                </div>
+            </div>
+
+            <!-- N° de Registro (solo ADMIN/SECRETARÍA EJECUTIVA ve y puede editar) -->
+            {% if current_user.rol|upper in ['ADMIN', 'ADMINISTRADOR'] %}
+            <div class="form-section-title">
+                <i class="fas fa-hashtag" style="color: #7c3aed;"></i> Número de Registro Oficial
+                <span
+                    style="font-size: 0.6rem; background: #ede9fe; color: #7c3aed; padding: 2px 8px; border-radius: 6px; font-weight: 800;">SOLO
+                    SECRETARÍA EJECUTIVA</span>
+            </div>
+            <div class="form-group" style="margin-bottom: 25px;">
+                <label>N° de Oficio / Memorando / Registro</label>
+                <input type="text" name="numero_registro" class="form-control neumorphic-inset"
+                    placeholder="Ej: OF-2026-001 / MEMO-2026-042"
+                    value="{{ item.numero_registro or '' if item else '' }}" style="border: 2px dashed #c4b5fd;">
+                <small style="color: #7c3aed; font-size: 0.65rem; font-weight: 700; margin-top: 4px; display: block;">
+                    <i class="fas fa-info-circle"></i> Este número solo puede ser asignado por la Secretaría Ejecutiva
+                    al momento de aprobación.
+                </small>
+            </div>
+            {% endif %}
+
+            <!-- Sección Informativa sobre el archivo -->
+            {% if item and item.documento_adjunto %}
+            <div
+                style="margin-bottom: 25px; padding: 15px; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-file-pdf" style="color: #ef4444; font-size: 1.5rem;"></i>
+                    <div>
+                        <div style="font-size: 0.8rem; font-weight: 700; color: #1e293b;">Archivo Actual en Sistema
+                        </div>
+                        <div style="font-size: 0.7rem; color: #64748b;">{{ item.documento_adjunto }}</div>
+                    </div>
+                </div>
+                <div>
+                    <label
+                        style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 700; color: #ef4444; cursor: pointer;">
+                        <input type="checkbox" name="remove_archivo" value="1"> Eliminar archivo actual
+                    </label>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Botones -->
+            <div
+                style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 20px; border-top: 2px solid #e2e8f0;">
+                <a href="{{ url_for('correspondence.outgoing_list') }}" class="btn-neumorphic neumorphic"
+                    style="padding: 12px 25px; border-radius: 12px; font-weight: 800; font-size: 0.8rem; color: #64748b; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-times"></i> Cancelar
+                </a>
+                <button type="submit" id="btnSubmitForm" class="btn-action-premium neumorphic" disabled
+                    style="padding: 12px 30px; border-radius: 12px; font-size: 0.85rem; background: linear-gradient(135deg, #1d4ed8, #3b82f6); opacity: 0.5; cursor: not-allowed;">
+                    <i class="fas fa-paper-plane"></i>
+                    Enviar Correspondencia
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function validateFileSelection() {
+        const fileInput = document.getElementById('editFile');
+        const btnSubmit = document.getElementById('btnSubmitForm');
+
+        if (fileInput.files && fileInput.files.length > 0) {
+            btnSubmit.disabled = false;
+            btnSubmit.style.opacity = '1';
+            btnSubmit.style.cursor = 'pointer';
+        } else {
+            btnSubmit.disabled = true;
+            btnSubmit.style.opacity = '0.5';
+            btnSubmit.style.cursor = 'not-allowed';
+        }
+    }
+
+    async function analyzeDocument() {
+        validateFileSelection(); // Ensure button state is synced
+        const fileInput = document.getElementById('editFile');
+        const btn = document.getElementById('btnAnalyzeAI');
+
+        // Form fields to fill
+        const typeSelect = document.querySelector('select[name="tipo_documento"]');
+        const titleField = document.querySelector('input[name="titulo"]');
+        const contentField = document.querySelector('textarea[name="cuerpo"]');
+        const paraField = document.querySelector('input[name="dirigido_a"]');
+        const deField = document.querySelector('input[name="cargo_destino"]');
+        const instField = document.querySelector('input[name="institucion_destino"]');
+
+        if (!fileInput.files || fileInput.files.length === 0) {
+            alert("⚠️ Primero selecciona un archivo (Word, PDF o Imagen).");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('archivo', fileInput.files[0]);
+
+        // Feedback visual
+        btn.disabled = true;
+        const originalContent = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>';
+
+        const originalPlaceholders = {
+            title: titleField.placeholder,
+            content: contentField.placeholder
+        };
+
+        titleField.placeholder = "Analizando documento... por favor espera.";
+        contentField.placeholder = "La IA está leyendo el contenido...";
+
+        try {
+            const response = await fetch("{{ url_for('correspondence.analyze_doc') }}", {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                showToast("Error de Análisis", data.error, "error");
+                btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
+                setTimeout(() => {
+                    btn.innerHTML = originalContent;
+                    btn.disabled = false;
+                }, 3000);
+            } else {
+                // Llenar campos principales
+                if (titleField && data.subject) titleField.value = data.subject;
+                if (contentField && data.content) contentField.value = data.content;
+
+                // Mapeo de destinatario
+                if (paraField && data.destinatario_para) paraField.value = data.destinatario_para;
+                if (deField && data.destinatario_de) deField.value = data.destinatario_de;
+                if (instField && data.destinatario_institucion) instField.value = data.destinatario_institucion;
+
+                // Llenar N° de Registro si existe (solo para admins)
+                const numField = document.querySelector('input[name="numero_registro"]');
+                if (numField && data.extra_data && data.extra_data.extra_codigo) {
+                    numField.value = data.extra_data.extra_codigo;
+                }
+
+                // Llenar tipo si se detectó
+                if (data.document_type && typeSelect) {
+                    const typeMap = {
+                        'OFICIO': 'Oficio',
+                        'MEMORANDO': 'Memorando',
+                        'MEMORANDUM': 'Memorando',
+                        'MEMO': 'Memorando',
+                        'CIRCULAR': 'Circular',
+                        'INFORME': 'Informe',
+                        'COMUNICADO': 'Comunicado',
+                        'RESOLUCION': 'Resolución',
+                        'RESOLUCIÓN': 'Resolución'
+                    };
+                    const rawType = data.document_type.toUpperCase().trim();
+                    const mappedValue = typeMap[rawType];
+
+                    if (mappedValue) {
+                        // Buscar si el valor existe en las opciones
+                        let optionExists = false;
+                        for (let i = 0; i < typeSelect.options.length; i++) {
+                            if (typeSelect.options[i].value === mappedValue) {
+                                optionExists = true;
+                                break;
+                            }
+                        }
+                        if (optionExists) {
+                            typeSelect.value = mappedValue;
+                            // También actualizar el cintillo visual
+                            const displayTipo = document.getElementById('displayTipoDoc');
+                            if (displayTipo) displayTipo.textContent = mappedValue.toUpperCase();
+                        }
+                    }
+                }
+
+                btn.innerHTML = '<i class="fas fa-check-circle" style="color: #10b981;"></i>';
+                setTimeout(() => {
+                    btn.innerHTML = originalContent;
+                    btn.disabled = false;
+                }, 4000);
+            }
+        } catch (e) {
+            console.error(e);
+            alert("❌ Error al procesar el documento.");
+            btn.innerHTML = originalContent;
+            btn.disabled = false;
+        } finally {
+            titleField.placeholder = originalPlaceholders.title;
+            contentField.placeholder = originalPlaceholders.content;
+        }
+    }
+</script>
+{% endblock %}

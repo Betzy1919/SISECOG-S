@@ -1,0 +1,315 @@
+{% set ns = namespace(has_carga_final=false) %}
+{% for m in task.medidas %}
+{% if m.nombre == 'ENTREGA FINAL CONSOLIDADA' %}
+{% set ns.has_carga_final = true %}
+{% endif %}
+{% endfor %}
+
+<style>
+    .roadmap-timeline {
+        position: relative;
+        padding-left: 50px;
+        margin-top: 20px;
+    }
+
+    .roadmap-timeline::before {
+        content: '';
+        position: absolute;
+        left: 20px;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: #e2e8f0;
+        border-radius: 3px;
+    }
+
+    .timeline-item {
+        position: relative;
+        margin-bottom: 30px;
+        transition: all 0.3s ease;
+    }
+
+    .timeline-dot {
+        position: absolute;
+        left: -50px;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        border: 4px solid #fff;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease;
+    }
+
+    .timeline-item:hover .timeline-dot {
+        transform: scale(1.1);
+    }
+
+    .timeline-item.active .timeline-dot {
+        background: var(--primary);
+        color: white;
+    }
+
+    .timeline-item.done .timeline-dot {
+        background: var(--success);
+        color: white;
+    }
+
+    .timeline-item.error .timeline-dot {
+        background: #ef4444;
+        color: white;
+    }
+
+    .timeline-item.pending .timeline-dot {
+        background: #cbd5e0;
+        color: white;
+    }
+
+    .timeline-item.is-final .timeline-dot {
+        background: linear-gradient(135deg, #fbbf24, #f59e0b);
+        color: white;
+    }
+
+    .timeline-content {
+        background: #fff;
+        border-radius: 12px;
+        padding: 15px 20px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        border: 1px solid #e2e8f0;
+        transition: all 0.2s ease;
+    }
+
+    .timeline-item:hover .timeline-content {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+</style>
+
+{% if (task.asignado_a == current_user.id or current_user.rol == 'ADMIN') and task.estado not in ['Completada', 'En
+Revisión'] and not ns.has_carga_final %}
+<div style="display: flex; justify-content: flex-end; margin-bottom: 25px;">
+    <button onclick="uploadCompleteAssignment()" class="btn-neumorphic neumorphic"
+        style="padding: 10px 20px; font-size: 0.75rem; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 8px; border: 1px solid var(--primary); border-radius: 10px; cursor: pointer;">
+        <i class="fas fa-rocket"></i> CARGAR ENTREGA CONSOLIDADA DIRECTA
+    </button>
+</div>
+{% endif %}
+
+<div class="roadmap-timeline">
+    {% set displayed_measures = sorted_measures if sorted_measures is defined and sorted_measures else
+    task.medidas|sort(attribute='orden') %}
+    {% for measure in displayed_measures %}
+    {% set is_final = measure.nombre == 'ENTREGA FINAL CONSOLIDADA' %}
+
+    {# Check for return comments to determine if it's currently in "returned" state #}
+    {% set ns_return = namespace(comment=none) %}
+    {% for c in measure.comments %}
+    {% if 'Motivo:' in c.content %}{% set ns_return.comment = c %}{% endif %}
+    {% endfor %}
+
+    {% set is_devuelto = not measure.completada and ns_return.comment is not none %}
+
+    {% set status_class = 'done' if measure.validada else 'active' if measure.activa and not is_devuelto else 'error' if
+    is_devuelto else 'pending' %}
+
+    <div class="timeline-item {{ status_class }} {{ 'is-final' if is_final else '' }}"
+        style="{{ 'opacity: 0.5; pointer-events: none;' if not measure.activa else '' }}">
+
+        <div class="timeline-dot">
+            {% if measure.validada %}<i class="fas fa-check-double"></i>
+            {% elif is_devuelto %}<i class="fas fa-undo"></i>
+            {% elif is_final %}<i class="fas fa-flag-checkered"></i>
+            {% elif measure.completada %}<i class="fas fa-check"></i>
+            {% elif not measure.activa %}<i class="fas fa-times"></i>
+            {% else %}{{ loop.index }}{% endif %}
+        </div>
+
+        <div class="timeline-content neumorphic" {% if measure.activa and not measure.completada and task.estado not in
+            ['En Revisión', 'Completada' ] and (task.asignado_a==current_user.id or current_user.rol=='ADMIN' ) %}
+            onclick="const area = document.getElementById('upload-area-{{ measure.id }}'); if(area.style.display === 'none') { area.style.display = 'block'; } else { area.style.display = 'none'; }"
+            style="cursor: pointer; {{ 'border: 2px solid #fbbf24; background: #fffbeb;' if is_final else '' }}" {% else
+            %} style="{{ 'border: 2px solid #fbbf24; background: #fffbeb;' if is_final else '' }}" {% endif %}>
+
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div
+                        style="font-weight: 800; font-size: 0.95rem; color: {{ '#b45309' if is_final else '#1e293b' }}; text-transform: uppercase; display: flex; align-items: center; gap: 8px;">
+                        {{ measure.nombre }}
+                        <div onclick="event.stopPropagation(); showMeasureHistory('{{ measure.id }}', '{{ measure.nombre }}')"
+                            style="cursor: pointer; color: #64748b; font-size: 0.7rem; opacity: 0.6; transition: all 0.2s;"
+                            onmouseover="this.style.opacity='1'; this.style.color='var(--primary)';"
+                            onmouseout="this.style.opacity='0.6'; this.style.color='#64748b';"
+                            title="Ver historial de la meta">
+                            <i class="fas fa-history"></i>
+                        </div>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    {% if is_final and (task.asignado_a == current_user.id or current_user.rol == 'ADMIN') %}
+                    <button onclick="event.stopPropagation(); confirmarEliminarConsolidada()"
+                        title="Eliminar entrega consolidada y restaurar metas"
+                        style="background: #fee2e2; border: 1px solid #fecaca; color: #b91c1c;
+                               width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+                               display: flex; align-items: center; justify-content: center;
+                               font-size: 0.85rem; transition: all 0.2s; flex-shrink: 0;"
+                        onmouseover="this.style.background='#fecaca'; this.style.transform='scale(1.1)';"
+                        onmouseout="this.style.background='#fee2e2'; this.style.transform='scale(1)';">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                    {% endif %}
+                    {% if is_devuelto %}
+                    <span class="badge"
+                        style="background: #fee2e2; color: #b91c1c; font-size: 0.6rem; padding: 2px 8px; border-radius: 10px; font-weight: 900;">DEVUELTO</span>
+                    {% elif measure.validada %}
+                    <span class="badge"
+                        style="background: #dcfce7; color: #15803d; font-size: 0.6rem; padding: 2px 8px; border-radius: 10px; font-weight: 900;">COMPLETADO</span>
+                    {% elif measure.completada %}
+                    <span class="badge"
+                        style="background: #fef9c3; color: #a16207; font-size: 0.6rem; padding: 2px 8px; border-radius: 10px; font-weight: 900;">EN
+                        REVISIÓN</span>
+                    {% elif measure.activa %}
+                    <span class="badge"
+                        style="background: #e0f2fe; color: #0369a1; font-size: 0.6rem; padding: 2px 8px; border-radius: 10px; font-weight: 900;">PENDIENTE</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {# Logic to find return reason and user observation #}
+            {% set ns_meta = namespace(return_comment=none, user_obs=none) %}
+            {% for c in measure.comments %}
+            {% if 'Motivo:' in c.content %}
+            {% set ns_meta.return_comment = c %}
+            {% elif '✅' in c.content and 'Observación del responsable:' in c.content %}
+            {% set ns_meta.user_obs = c.content.split('Observación del responsable: ')[1] %}
+            {% endif %}
+            {% endfor %}
+
+            {# Display Return Reason (Red Box) #}
+            {% if is_devuelto and ns_meta.return_comment %}
+            <div
+                style="background: #fff5f5; border-left: 4px solid #fecaca; padding: 10px 15px; border-radius: 8px; margin-top: 12px; border: 1px solid #fee2e2;">
+                <div
+                    style="font-size: 0.7rem; font-weight: 900; color: #b91c1c; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px;">
+                    <i class="fas fa-comment-dots" style="margin-right: 5px;"></i> Observaciones de Devolución
+                </div>
+                <div
+                    style="font-size: 0.8rem; color: #7f1d1d; line-height: 1.5; white-space: pre-wrap; font-weight: 500;">
+                    {{ ns_meta.return_comment.content.split('Motivo: ')[1] if 'Motivo:' in
+                    ns_meta.return_comment.content else ns_meta.return_comment.content }}
+                </div>
+            </div>
+            {% endif %}
+
+            {# Display User Observation (Blue Box) #}
+            {% if ns_meta.user_obs %}
+            <div
+                style="background: #f0f9ff; border-left: 4px solid #bae6fd; padding: 8px 12px; border-radius: 8px; margin-top: 8px; border: 1px solid #e0f2fe;">
+                <div
+                    style="font-size: 0.65rem; font-weight: 800; color: #0369a1; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.5px;">
+                    <i class="fas fa-info-circle" style="margin-right: 4px;"></i> Observaciones del Responsable
+                </div>
+                <div
+                    style="font-size: 0.75rem; color: #0c4a6e; line-height: 1.4; white-space: pre-wrap; font-weight: 500;">
+                    {{ ns_meta.user_obs }}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if measure.attachments %}
+            <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px;">
+                {% for att in measure.attachments %}
+                <div style="display: flex; align-items: center; gap: 6px; background: #f8fafc; padding: 4px 10px; border-radius: 8px; border: 1px solid #e2e8f0; transition: all 0.2s ease;"
+                    class="attachment-chip">
+                    <a href="{{ att.archivo_url }}" target="_blank" onclick="event.stopPropagation();"
+                        style="text-decoration: none; font-size: 0.75rem; color: #475569; font-weight: 700; display: flex; align-items: center; gap: 5px;">
+                        <i class="fas fa-file-alt" style="color: var(--primary); font-size: 0.8rem;"></i> {{
+                        att.archivo_nombre|truncate(20) }}
+                    </a>
+                    {% if (task.asignado_a == current_user.id or current_user.rol == 'ADMIN') and ((measure.activa and
+                    not measure.completada) or is_devuelto) %}
+                    <i class="fas fa-times-circle"
+                        style="font-size: 0.85rem; color: #ef4444; cursor: pointer; opacity: 0.6; transition: opacity 0.2s;"
+                        title="Eliminar este archivo" onmouseover="this.style.opacity='1'"
+                        onmouseout="this.style.opacity='0.6'"
+                        onclick="event.stopPropagation(); confirmDeletion('{{ url_for('tasks.delete_attachment', id=att.id) }}')"></i>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if measure.completada and not measure.validada and (task.asignado_por == current_user.id or task.ultimo_reasignante_id == current_user.id or current_user.rol == 'ADMIN') %}
+            <div style="display: flex; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9;"
+                onclick="event.stopPropagation();">
+                <button onclick="confirmMeasureAction('{{ measure.id }}', 'Validar', '¿Desea validar?')"
+                    style="flex: 1; background: #10b981; color: white; border: none; border-radius: 6px; padding: 5px; font-size: 0.7rem; font-weight: 800; cursor: pointer;">VALIDAR</button>
+                <button onclick="confirmMeasureAction('{{ measure.id }}', 'Devuelta', '¿Desea devolver?', true)"
+                    style="flex: 1; background: #ef4444; color: white; border: none; border-radius: 6px; padding: 5px; font-size: 0.7rem; font-weight: 800; cursor: pointer;">DEVOLVER</button>
+            </div>
+            {% endif %}
+
+            {% if (task.asignado_a == current_user.id or current_user.rol == 'ADMIN') %}
+            <div id="upload-area-{{ measure.id }}"
+                style="margin-top: 15px; display: {{ 'block' if is_devuelto else 'none' }};"
+                onclick="event.stopPropagation();">
+                <form hx-post="{{ url_for('tasks.submit_measure', task_id=task.id, measure_id=measure.id) }}"
+                    hx-target="#roadmapContainer" hx-encoding="multipart/form-data">
+
+                    <div style="margin-bottom: 10px;">
+                        <textarea name="observacion" rows="2" placeholder="Escribe una pequeña observación aquí..."
+                            style="width: 100%; font-size: 0.75rem; padding: 8px; border-radius: 8px; border: 1px solid #e2e8f0; resize: none;"></textarea>
+                    </div>
+
+                    <input type="file" name="archivo" multiple
+                        style="font-size: 0.75rem; width: 100%; margin-bottom: 10px;">
+                    <button type="submit" class="btn-neumorphic neumorphic"
+                        onclick="const form = this.closest('form'); const obs = form.querySelector('textarea').value.trim(); const files = form.querySelector('input[type=file]').files.length; if(!obs && !files) { Swal.fire({title: 'Datos Incompletos', text: 'Debes adjuntar un archivo o escribir una observación para enviar el avance.', icon: 'warning', confirmButtonColor: 'var(--primary)'}); event.preventDefault(); return false; }"
+                        style="width: 100%; padding: 8px; font-size: 0.75rem; font-weight: 900; background: var(--success); color: white; border: none; border-radius: 8px;">ENVIAR
+                        AVANCE</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+    if (typeof updateProgressBar === 'function') { updateProgressBar({{ task.progreso }}, '{{ task.estado }}'); }
+
+    function confirmarEliminarConsolidada() {
+        if (typeof Swal === 'undefined') {
+            if (!confirm('¿Eliminar la entrega consolidada y restaurar las metas anteriores?')) return;
+            htmx.ajax('POST',
+                '{{ url_for("tasks.undo_complete_assignment", task_id=task.id) }}',
+                { target: '#roadmapContainer', swap: 'innerHTML' }
+            );
+            document.body.dispatchEvent(new Event('refreshStatus'));
+            return;
+        }
+        Swal.fire({
+            title: 'Eliminar Entrega Consolidada',
+            html: `<div style="font-size:0.9rem; color:#475569; line-height:1.6;">
+                       Se eliminará la entrega consolidada y<br>
+                       <strong style="color:#b91c1c;">se restaurarán todas las metas anteriores.</strong>
+                   </div>`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: '<i class="fas fa-trash-alt"></i>&nbsp;Sí, eliminar',
+            cancelButtonText: 'Cancelar',
+            reverseButtons: true
+        }).then((result) => {
+            if (result.isConfirmed) {
+                htmx.ajax('POST',
+                    '{{ url_for("tasks.undo_complete_assignment", task_id=task.id) }}',
+                    { target: '#roadmapContainer', swap: 'innerHTML' }
+                );
+                document.body.dispatchEvent(new Event('refreshStatus'));
+            }
+        });
+    }
+</script>
